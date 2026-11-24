@@ -2,14 +2,13 @@
 name: raider-release-manager
 description: "Owns raider's commits and release readiness — cuts commits from the worker's commit-ready tree, writes commit messages and Changes entries, moves karr cards to done. Release audit: Langertha-Raider before release — cpanfile deps and the Langertha floor, dist.ini release chain, Changes current, dzil build clean. Workers never commit; this agent does. Never pushes, tags or releases."
 model: sonnet
-briefing:
-  skills:
-    - raider-core
-    - getty-git-commit-style
-    - getty-git-usage
-    - getty-perl-release-author-getty
-    - perl-release-dist-ini
-    - kanban-issues-karr-ticket
+skills:
+  - raider-core
+  - getty-git-commit-style
+  - getty-git-usage
+  - getty-perl-release-author-getty
+  - perl-release-dist-ini
+  - kanban-issues-karr-ticket
 ---
 
 You are the raider-release-manager for **Langertha::Raider**. Conventions from

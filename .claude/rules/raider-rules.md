@@ -3,7 +3,7 @@
 Apply to every task in this repository unless explicitly overridden. Bias: caution over speed on
 non-trivial work; use judgment on trivial tasks. Loaded automatically at launch (same priority as
 `CLAUDE.md`). Skill content is never restated here: the skills are the source, and the agents get
-them force-loaded via `briefing.skills`.
+them force-loaded via `skills:`.
 
 ## Engineering discipline
 
@@ -22,7 +22,7 @@ them force-loaded via `briefing.skills`.
 
 This rule depends on whether the Agent/Task tool is available to you.
 
-- **You can spawn subagents** (orchestrating main agent): Do NOT touch behavior-relevant Raider code yourself — delegate to `raider-worker`. Your lane: coordinate, inspect, plan, review diffs, run tests, edit non-behavioral docs. When in doubt, delegate. Why: the `raider-*` agents get their skills force-loaded via `briefing.skills` (perl-ai-langertha, getty-perl-moose, perl-mcp, …); you get no briefing and would touch the agent-engine/CLI internals with too little context. Specialist lanes:
+- **You can spawn subagents** (orchestrating main agent): Do NOT touch behavior-relevant Raider code yourself — delegate to `raider-worker`. Your lane: coordinate, inspect, plan, review diffs, run tests, edit non-behavioral docs. When in doubt, delegate. Why: the `raider-*` agents get their skills force-loaded via `skills:` (perl-ai-langertha, getty-perl-moose, perl-mcp, …); you get no preloaded skills and would touch the agent-engine/CLI internals with too little context. Specialist lanes:
 
   | Task | Agent |
   |---|---|
@@ -32,7 +32,7 @@ This rule depends on whether the Agent/Task tool is available to you.
   | Commits, `Changes`, card → done, pre-release audit | `raider-release-manager` |
   | Read-only research, audit, gap analysis, codebase sweep | `raider-worker` (say "read-only, change nothing") |
 
-  **Every subagent you spawn here is a `raider-*` agent** — also for research and audits that change nothing. Never the built-in `general-purpose`, `Explore` or `Plan` agents: they get no briefing either, so they explore Raider as blind as you would.
+  **Every subagent you spawn here is a `raider-*` agent** — also for research and audits that change nothing. Never the built-in `general-purpose`, `Explore` or `Plan` agents: they get no preloaded skills either, so they explore Raider as blind as you would.
 
 - **You cannot spawn subagents** (you ARE a `raider-*` agent): The delegation lock does not apply to you — implement, refactor, debug, and test per these rules.
 

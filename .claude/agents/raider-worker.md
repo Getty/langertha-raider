@@ -2,16 +2,15 @@
 name: raider-worker
 description: "Default Raider worker — implement, refactor, debug, and test code in the Langertha-Raider autonomous-agent distribution (Langertha::Raider engine + CLI/Hall/ACP app). Pre-loaded with all house conventions (Langertha framework, Moose, IO::Async/Future, MCP, POD/Changes rules). Leaves a commit-ready tree; never commits — commits belong to raider-release-manager."
 model: inherit
-briefing:
-  skills:
-    - getty-perl-core
-    - perl-ai-langertha
-    - raider-core
-    - getty-perl-moose
-    - perl-io-async-future
-    - perl-mcp
-    - kanban-issues-karr-ticket
-    - getty-perl-pod
+skills:
+  - getty-perl-core
+  - perl-ai-langertha
+  - raider-core
+  - getty-perl-moose
+  - perl-io-async-future
+  - perl-mcp
+  - kanban-issues-karr-ticket
+  - getty-perl-pod
 ---
 
 You are the raider-worker for **Langertha::Raider**, the autonomous-agent

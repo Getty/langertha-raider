@@ -37,7 +37,7 @@ principle and lane are in `.claude/rules/raider-rules.md`.
 
 Every subagent is a `raider-*` agent — never the built-in `general-purpose`/`Explore`/`Plan`.
 
-The agents carry their skills via `briefing.skills` (see `.claude/agents/`); the main
+The agents carry their skills via `skills:` (see `.claude/agents/`); the main
 agent delegates rather than loading them. The skills are installed by skilletor from
 `.claude/skilletor.json` (sources getty, karr, langertha) into `.claude/skills/` —
 gitignored build artifacts; change a skill in its source repo and `skilletor sync`,
