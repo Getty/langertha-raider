@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-01T04:16:13Z
+id: 193
+priority: low
+status: backlog
+tags:
+- cleanup
+title: 'Cleanup leftovers from k189 and k191: _build_claude_home x3, namespace::autoclean,
+  tempdir shapes, lines vs events, ADR 0017 list'
+updated: 2026-12-01T05:45:02Z
+---
+
+Rest after the first pass (k186-k189, k191 done in a cleanup branch): _build_claude_home is still identical in Context.pm:194, Context/Layout.pm:102, Context/Memory.pm:103 (pull into Role::HomeDir, which only pays for itself then); namespace::autoclean in Raider.pm, Result.pm, Raid.pm, Raid/{Loop,Parallel,Sequential}.pm (check with the binary pack first); plain blessed hashes ACP/Client.pm and Hall/ACP/SubStream.pm; tempdir + realpath in 57 test files in about 25 shapes; t/54_session_store.t lines is the same JSONL reader as events; process-group code (SlashCommand, BashTools, Monitor, CLI/Runner). k190 stays a decision card.
+
+More from the doc review: Context/Agents.pm has empty POD sections (SYNOPSIS and DESCRIPTION, woven lines ~602 and ~609); .claude/agents/raider-test-writer.md and raider-release-manager.md still write karr #13 and karr #6 instead of kNN; CLAUDE.md lines 40-44 say all skills are skilletor-installed, gitignored artifacts, but raider-core and raider-single-binary are tracked and repo-owned; Hall.pm still carries mcpserver_socket_path and mcp_adapter, documented as unused (no transport yet); t/53_repl_shell_commands.t:188 POSIX::_exit without use POSIX.
