@@ -1,0 +1,19 @@
+---
+class: standard
+completed: 2026-12-01T04:57:52Z
+created: 2026-12-01T02:13:11Z
+id: 186
+priority: high
+started: 2026-12-01T04:57:52Z
+status: done
+tags:
+- cpanfile
+- bug
+title: 'cpanfile: JSON::MaybeXS floor 1.004000 (true()/false() need it), drop redundant
+  and unused prereqs, perl minimum'
+updated: 2026-12-01T04:57:57Z
+---
+
+Real bug: cpanfile pins JSON::MaybeXS 1.002004, but JSON::MaybeXS::true()/false() are called at PerlTools.pm:275,343, Packs/Collection.pm:315-316, Hall/ACP.pm:215-219 and four tests; they exist from 1.004000 only. With 1.003005 these die with Undefined subroutine. Core already requires 1.004000. Also: requires Langertha::Manifest is redundant (shipped inside Langertha since 0.503, cpanfile already requires 0.504); recommends Term::Choose and Term::Table appear nowhere but the cpanfile (Dockerfile installs with-recommends, so the image shrinks); no requires perl line, 5.024 matches core (no newer syntax found). Binary build packs by %INC and names modules in scripts/build-binary.sh: no effect. Keep Digest::SHA, Getopt::Long, Term::ANSIColor, Time::HiRes (declared and used directly).
+
+done in 5c89693
