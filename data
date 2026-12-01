@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-01T02:13:40Z
+id: 191
+priority: low
+status: backlog
+tags:
+- cleanup
+title: 'House-rule hygiene: raw hash slots in Hall.pm, canonical JSON, autoclean,
+  plain blessed hashes'
+updated: 2026-12-01T04:58:23Z
+---
+
+Hall.pm uses raw hash slots on a Moose object ({_listener} :889, {_subscribers} :898/961/1026/1036/1055, {_client_streams} :941/1056, {_cmd_handlers} :978/1061): declare with has ... init_arg => undef. JSON encoders without canonical: Hall.pm:1068, HallTools.pm:61, Hall/CLI.pm:316,364, Hall/Telegram.pm:369, Hall/ACP.pm:545,594,601,607, ACP/Client.pm:88 (bytes change, meaning does not; bus events and control-socket answers already use canonical _wire_json, ADR 0033 unaffected). namespace::autoclean missing in 6 of 86 Moose classes (Raider.pm, Result.pm, Raid.pm, Raid/{Loop,Parallel,Sequential}.pm; came over from core where no class uses it). ACP/Client.pm and Hall/ACP/SubStream.pm are plain blessed hashes (low priority, ADR 0010).
+
+mostly done in 5c89693; the rest is tracked on k193 (and k190 stays a decision card). Review fixes: text_of loosened in t/102, 103, 175, 204, 205 (they lose the implicit check that content is a block list).
