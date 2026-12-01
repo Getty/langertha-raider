@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-01T02:13:34Z
+id: 190
+priority: low
+status: backlog
+tags:
+- decision
+- adr
+title: 'Decision: four glob-to-regex conversions with different meaning'
+updated: 2026-12-01T02:13:34Z
+---
+
+Config.pm:897 turns ** into .* (a/**/b does not match a/b), Permissions/Rule.pm:644 turns **/ into (?:.*/)? (a/**/b does match a/b), SearchTools.pm:347 also handles character classes and match-anywhere, Context/Skills.pm:532 has its own _glob_re. Merging changes behaviour: decide which meaning each place should have (ADR question) before any refactor.
