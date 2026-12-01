@@ -2,7 +2,19 @@ Revision history for Langertha-Raider
 
 {{$NEXT}}
 
-0.504     2026-10-27 15:45:56Z
+  [Distribution]
+    - cpanfile: perl 5.24 is declared as the minimum, JSON::MaybeXS is
+      required from 1.004000 (raider calls JSON::MaybeXS->true and ->false),
+      and Langertha::Manifest is not listed on its own: it ships with
+      Langertha. Term::Choose and Term::Table are not recommended: nothing
+      uses them.
+
+  [Hall]
+    - The JSON the hall writes has sorted keys: `raider hall status`, the
+      queue files, the Telegram history, the control-socket frames of the CLI
+      and the hall tools, and every ACP frame (hall and client).
+
+0.504    2026-10-27 15:45:56Z
 
   [Before you upgrade]
     - INCOMPATIBLE: every tool call passes a permission policy, always on

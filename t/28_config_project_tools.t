@@ -5,12 +5,12 @@ use strict;
 use warnings;
 use utf8;
 use Test2::V0;
-use Encode qw( decode_utf8 );
 use File::Temp qw( tempdir );
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( buffer );
 isolate_home();
 use Langertha::Raider::Config;
 use Langertha::Raider::CLI;
@@ -66,12 +66,6 @@ sub tool_entry {
   my ( $report, $name ) = @_;
   my ( $hit ) = grep { $_->{name} eq $name } @{ $report->{project_tools}{tools} };
   return $hit;
-}
-
-sub buffer {
-  my $buf = '';
-  open my $fh, '>:encoding(UTF-8)', \$buf or die $!;
-  return ( $fh, sub { $fh->flush; decode_utf8($buf) } );
 }
 
 sub run_cli {

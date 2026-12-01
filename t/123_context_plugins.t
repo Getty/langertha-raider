@@ -4,9 +4,10 @@ use strict;
 use warnings;
 use Test2::V0;
 use File::Temp qw( tempdir );
-use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::Context::Plugins;
+use lib 't/lib';
+use Test::Raider::Util qw( spew_json );
 
 # The briefing-preload logic: installed_plugins.json is the index, a plugin
 # counts only when enabled, project installs only inside their projectPath
@@ -18,9 +19,6 @@ my $home = path(tempdir(CLEANUP => 1));
 local $ENV{HOME} = "$home";
 local $ENV{CLAUDE_CONFIG_DIR} = '';
 my $claude = $home->child('.claude');
-
-my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
-sub spew_json { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_raw($json->encode($data)) }
 
 sub skill { my ( $dir ) = @_; path($dir)->mkpath; path($dir)->child('SKILL.md')->spew_utf8("---\nname: x\n---\nbody\n") }
 

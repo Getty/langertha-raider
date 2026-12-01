@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( text_of );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -61,8 +62,6 @@ sub cli {
     @_,
   );
 }
-
-sub text_of { my ( $m ) = @_; my $c = $m->{content}; ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '' }
 
 sub repl {
   my ( $app, %o ) = @_;

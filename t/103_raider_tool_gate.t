@@ -7,6 +7,8 @@ use Future;
 use IO::Async::Loop;
 use JSON::MaybeXS qw( JSON );
 use Langertha::Raider;
+use lib 't/lib';
+use Test::Raider::Util qw( every_call_has_one_result result_for run_f text_of );
 
 # ADR 0005, step "check policy" of the one execution path. After
 # plugin_before_tool_call and the inputSchema check (k122), the raider asks its
@@ -136,38 +138,6 @@ sub gate {
     push @$seen, $call;
     return $verdict{ $call->{name} } // { verdict => 'allow' };
   };
-}
-
-# Runs $f on the loop; a hang fails the test instead of CI.
-sub run_f {
-  my ( $f ) = @_;
-  my $ok = eval {
-    local $SIG{ALRM} = sub { die "TIMEOUT: raid hung\n" };
-    alarm 10;
-    $loop->await($f);
-    alarm 0;
-    1;
-  };
-  alarm 0;
-  die $@ unless $ok;
-  return $f->get;
-}
-
-# The result the model got for the call with wire id $id.
-sub result_for {
-  my ( $engine, $id ) = @_;
-  my ( $r ) = grep { $_->{tool_call}{id} eq $id } @{ $engine->captured };
-  return $r && $r->{result};
-}
-
-sub text_of { join '', map { $_->{text} // '' } @{ $_[0]{content} // [] } }
-
-# Every tool.call has exactly one tool.result, and no result is without its call.
-sub every_call_has_one_result {
-  my ( $events, $label ) = @_;
-  my %n;
-  $n{ $_->{call} }{ $_->{type} }++ for @$events;
-  is \%n, { map { $_ => { 'tool.call' => 1, 'tool.result' => 1 } } keys %n }, $label;
 }
 
 subtest 'no gate: every call runs, as before' => sub {

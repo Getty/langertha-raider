@@ -5,12 +5,12 @@ use strict;
 use warnings;
 use utf8;
 use Test2::V0;
-use Encode qw( decode_utf8 );
 use File::Temp qw( tempdir );
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( buffer );
 my $HOME = isolate_home();
 use Langertha::Raider::CLI;
 use Langertha::Raider::CLI::Main;
@@ -58,12 +58,6 @@ sub project {
   $root->child('.raider.yml')->spew_utf8($files{yml}) if defined $files{yml};
   $root->child('.raider.md')->spew_utf8($files{md}) if defined $files{md};
   return $root;
-}
-
-sub buffer {
-  my $buf = '';
-  open my $fh, '>:encoding(UTF-8)', \$buf or die $!;
-  return ( $fh, sub { $fh->flush; decode_utf8($buf) } );
 }
 
 sub main_run {

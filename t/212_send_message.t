@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( collect text_of );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -18,10 +19,6 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY RAIDER_HALL_SOCKET RAIDER_PACK_
 
 my @roots;
 sub root { my $dir = Path::Tiny->tempdir; push @roots, $dir; $dir->realpath }
-
-sub collect { my ( $list ) = @_; return sub { my ( $type, %p ) = @_; push @$list, { type => $type, %p } } }
-
-sub text_of { my ( $m ) = @_; my $c = $m->{content}; ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '' }
 
 sub results_of { my ( $app, $name ) = @_; [ map { $_->{result} } grep { $_->{tool_call}->name eq $name } @{ $app->mock_engine->results } ] }
 

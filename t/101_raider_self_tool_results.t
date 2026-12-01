@@ -6,6 +6,8 @@ use Test2::V0;
 use Future;
 use IO::Async::Loop;
 use Langertha::Raider;
+use lib 't/lib';
+use Test::Raider::Util qw( every_call_has_one_result run_f );
 
 # The session journal (ADR 0015) and the machine-output stream (ADR 0013) are
 # fed from the Events plugin: plugin_before_tool_call writes a tool.call,
@@ -113,34 +115,10 @@ sub raider {
   return ( $raider, $engine, $mcp, $after, \@events );
 }
 
-# Runs $f on the loop; a hang fails the test instead of CI.
-sub run_f {
-  my ( $f ) = @_;
-  my $ok = eval {
-    local $SIG{ALRM} = sub { die "TIMEOUT: raid hung\n" };
-    alarm 10;
-    $loop->await($f);
-    alarm 0;
-    1;
-  };
-  alarm 0;
-  die $@ unless $ok;
-  return $f->get;
-}
-
 # The events of the call named $name, as [ type, call, status ].
 sub events_of {
   my ( $events, $name ) = @_;
   return [ map { [ $_->{type}, $_->{call}, $_->{status} ] } grep { $_->{name} eq $name } @$events ];
-}
-
-# Checks that every tool.call has exactly one tool.result, and no result is
-# without its call.
-sub every_call_has_one_result {
-  my ( $events, $label ) = @_;
-  my %n;
-  $n{ $_->{call} }{ $_->{type} }++ for @$events;
-  is \%n, { map { $_ => { 'tool.call' => 1, 'tool.result' => 1 } } keys %n }, $label;
 }
 
 for my $case (

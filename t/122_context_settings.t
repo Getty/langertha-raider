@@ -7,6 +7,8 @@ use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::Context::Settings;
+use lib 't/lib';
+use Test::Raider::Util qw( spew_json );
 
 # ~/.claude/settings.json < .claude/settings.json < .claude/settings.local.json,
 # later wins. Lists concatenate, maps merge per key, every entry keeps its
@@ -16,9 +18,6 @@ use Langertha::Raider::Context::Settings;
 my $home = path(tempdir(CLEANUP => 1));
 local $ENV{HOME} = "$home";
 local $ENV{CLAUDE_CONFIG_DIR} = '';
-
-my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
-sub spew_json { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_raw($json->encode($data)) }
 
 sub project { path(tempdir(CLEANUP => 1)) }
 

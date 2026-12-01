@@ -11,6 +11,8 @@ use Time::HiRes ();
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context::Settings;
 use Langertha::Raider::Hooks;
+use lib 't/lib';
+use Test::Raider::Util qw( spew_json );
 
 # Fake hooks are small sh scripts in a temp dir; they write what they saw
 # (stdin, argv, env, cwd) into files there. HOME and CLAUDE_CONFIG_DIR point
@@ -29,8 +31,6 @@ my $F = JSON::MaybeXS->false;
 my $bin  = path(tempdir(CLEANUP => 1));
 my $root = path(tempdir(CLEANUP => 1));
 $root->child('lib')->mkpath;
-
-sub spew_json { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_raw($json->encode($data)) }
 
 my $n = 0;
 sub script {

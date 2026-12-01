@@ -4,7 +4,6 @@
 use strict;
 use warnings;
 use Test2::V0;
-use JSON::PP ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );

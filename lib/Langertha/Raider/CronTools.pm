@@ -3,7 +3,6 @@ package Langertha::Raider::CronTools;
 our $VERSION = '0.505';
 use Moose;
 use namespace::autoclean;
-use Carp qw( croak );
 use IO::Async::Timer::Periodic;
 use Langertha::Raider::Cron;
 use MCP::Server;

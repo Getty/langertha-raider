@@ -4,7 +4,6 @@ our $VERSION = '0.505';
 use Moose;
 use namespace::autoclean;
 use Encode ();
-use List::Util qw( min );
 use POSIX qw( WNOHANG );
 use Scalar::Util qw( weaken );
 use Time::HiRes ();

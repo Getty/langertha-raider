@@ -9,6 +9,7 @@ BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
     or plan skip_all => 'needs Langertha::Engine::Virtual (Langertha 0.504 or later)';
 }
+use JSON::MaybeXS ();
 use Path::Tiny;
 use POSIX ();
 use Test::Raider::Env qw( clear_engine_env isolate_home );
@@ -52,7 +53,7 @@ subtest 'bash, bash_output and kill_shell on one server, with their classes' => 
 
 subtest 'plan mode: bash is refused, bash_output and kill_shell are not' => sub {
   my $app = app( permission_mode => 'plan', script => [
-    { tool_calls => [ [ bash => { command => 'touch ran', run_in_background => JSON::PP::true() } ] ] },
+    { tool_calls => [ [ bash => { command => 'touch ran', run_in_background => JSON::MaybeXS->true } ] ] },
     { tool_calls => [ [ bash_output => { bash_id => 'bash_1' } ], [ kill_shell => { shell_id => 'bash_1' } ] ] },
     { text => 'planned' },
   ] );
@@ -78,7 +79,7 @@ subtest 'default mode with nobody to ask: bash refused, bash_output allowed' => 
 
 subtest 'a background shell lives across the runs of a session and ends with the application' => sub {
   my $app = app( script => [
-    { tool_calls => [ [ bash => { command => 'echo first; touch started; sleep 300', run_in_background => JSON::PP::true() } ] ] },
+    { tool_calls => [ [ bash => { command => 'echo first; touch started; sleep 300', run_in_background => JSON::MaybeXS->true } ] ] },
     { text => 'started' },
     { tool_calls => [ [ bash_output => { bash_id => 'bash_1' } ] ] },
     { text => 'still running' },

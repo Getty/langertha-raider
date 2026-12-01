@@ -298,3 +298,15 @@ reads, `bin/raider` POD.
 
 Rule 7 also covers the hall's event bus and its control-socket protocol (ADR 0033): both are
 public wire formats, documented in the POD of `Langertha::Raider::Hall`.
+
+## Update (2026-12-01, shared roles)
+
+Two packages join the internal list of Addendum 1, both with the marker (rule 6); the
+public list is unchanged:
+
+- Shared roles: `::Role::HomeDir` (the builder of the `home` attribute, composed by
+  `::Context`, `::Context::Layout`, `::Context::Memory` and `::MCP::Config`),
+  `::Role::RealPath` (`_real`, composed by `::Context::Layout` and `::Context::Memory`).
+
+They hold code that was copied between those internal packages (k189) and add no name a
+caller may rely on.

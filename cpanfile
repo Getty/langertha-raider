@@ -1,3 +1,4 @@
+requires 'perl', '5.024';
 requires 'Data::MessagePack';
 requires 'Digest::SHA';
 requires 'File::ShareDir';
@@ -11,9 +12,8 @@ requires 'IO::Async';
 requires 'IO::Async::SSL';
 requires 'IO::Prompt::Tiny';
 requires 'IPC::Run';
-requires 'JSON::MaybeXS', '1.002004';
+requires 'JSON::MaybeXS', '1.004000';   # first release with JSON::MaybeXS::true / false
 requires 'Langertha', '0.504';
-requires 'Langertha::Manifest';
 requires 'Log::Any';
 requires 'MCP::Server';
 requires 'Module::Runtime';
@@ -29,9 +29,7 @@ requires 'Term::ANSIColor';
 requires 'Time::HiRes';
 requires 'URI';
 requires 'YAML::PP';
-recommends 'Term::Choose';
 recommends 'Term::ReadLine::Gnu';
-recommends 'Term::Table';
 
 on test => sub {
   requires 'Test2::Suite';

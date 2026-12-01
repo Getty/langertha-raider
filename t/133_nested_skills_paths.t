@@ -5,13 +5,13 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( put );
 isolate_home();
 use File::Temp qw( tempdir );
 use Path::Tiny;
 use Langertha::Raider::Context;
 
 sub project { path(tempdir(CLEANUP => 1))->realpath }
-sub put { my ( $base, $rel, $text ) = @_; $base->child($rel)->touchpath->spew_utf8($text) }
 sub skill { my ( $d, %fm ) = @_; "---\n".join('', map { "$_: $fm{$_}\n" } 'description', grep { $_ ne 'description' } sort keys %fm)."---\nbody of $d\n" }
 sub ctx { Langertha::Raider::Context->new(@_) }
 sub listed { [ sort map { $_->{name} } $_[0]->skill_catalog->listed ] }

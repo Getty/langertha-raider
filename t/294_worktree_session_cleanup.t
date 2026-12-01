@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( collect );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -54,8 +55,6 @@ package main;
 
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 my $git = Langertha::Raider::Worktree->new;
-
-sub collect { my ( $list ) = @_; return sub { my ( $type, %p ) = @_; push @$list, { type => $type, %p } } }
 
 sub app_in {
   my ( $root, %o ) = @_;

@@ -42,8 +42,6 @@ sub cli {
   );
 }
 
-sub text_of { my ( $m ) = @_; my $c = $m->{content}; ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '' }
-
 subtest 'a monitor of a subagent is stopped when the subagent ends, and nobody is told' => sub {
   my $app = cli( script => [
     { tool_calls => [ [ agent => { description => 'Watcher', prompt => 'WATCH' } ] ] },

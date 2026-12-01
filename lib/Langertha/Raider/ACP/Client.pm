@@ -85,7 +85,7 @@ sub new {
     sock    => $sock,
     next_id => 1,
     buf     => '',
-    json    => JSON::MaybeXS->new,
+    json    => JSON::MaybeXS->new(canonical => 1),
     host    => $args{host},
     port    => $args{port},
     on_permission => $args{on_permission},

@@ -58,7 +58,7 @@ sub _call {
     or return { error => "cannot connect to hall socket $sock_path: $!" };
   $s->autoflush(1);
 
-  my $frame = JSON::MaybeXS->new->encode({
+  my $frame = JSON::MaybeXS->new(canonical => 1)->encode({
     type => 'command',
     payload => { cmd => $cmd, %payload },
   });

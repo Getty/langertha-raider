@@ -6,6 +6,7 @@ use utf8;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( collect );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -26,8 +27,6 @@ my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 my $git = Langertha::Raider::Worktree->new;
 my @dirs;
 sub tmpdir { my $d = Path::Tiny->tempdir; push @dirs, $d; $d->realpath }
-
-sub collect { my ( $list ) = @_; return sub { my ( $type, %p ) = @_; push @$list, { type => $type, %p } } }
 
 sub results_of {
   my ( $app, $name ) = @_;

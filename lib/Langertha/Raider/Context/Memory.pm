@@ -6,6 +6,8 @@ use namespace::autoclean;
 use Path::Tiny;
 use Langertha::Raider::Home;
 
+with 'Langertha::Raider::Role::HomeDir', 'Langertha::Raider::Role::RealPath';
+
 =head1 SYNOPSIS
 
     # Internal to Langertha-Raider -- no API promise.
@@ -82,8 +84,6 @@ has home => (
   isa        => 'Maybe[Str]',
   lazy_build => 1,
 );
-
-sub _build_home { $_[0]->home_class->home_dir }
 
 =attr claude_home
 
@@ -403,20 +403,6 @@ sub _code_spans {
 sub _slurp {
   my ( $self, $file ) = @_;
   return eval { $file->slurp_utf8 };
-}
-
-# The real path of $p; for a path that does not exist (yet), the real path
-# of its nearest existing ancestor with the rest appended.
-sub _real {
-  my ( $self, $p ) = @_;
-  my $path = path($p)->absolute;
-  my @rest;
-  until (-e $path || $path->is_rootdir) {
-    unshift @rest, $path->basename;
-    $path = $path->parent;
-  }
-  my $real = eval { $path->realpath } // $path;
-  return @rest ? $real->child(@rest) : $real;
 }
 
 __PACKAGE__->meta->make_immutable;

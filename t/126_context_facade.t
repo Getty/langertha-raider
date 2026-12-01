@@ -8,6 +8,8 @@ use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
+use lib 't/lib';
+use Test::Raider::Util qw( put );
 
 # HOME is a temp dir, CLAUDE_CONFIG_DIR unset: the Claude directory is
 # <home>/.claude. Every project is a temp dir beside the home, not below it,
@@ -19,13 +21,6 @@ delete $ENV{CLAUDE_CONFIG_DIR};
 my $home = path(tempdir(CLEANUP => 1))->realpath;
 $ENV{HOME} = "$home";
 
-sub put {
-  my ( $base, $rel, $text ) = @_;
-  my $f = path($base)->child($rel);
-  $f->parent->mkpath;
-  $f->spew_utf8($text);
-  return $f;
-}
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 sub project { path(tempdir(CLEANUP => 1))->realpath }
 sub ctx { Langertha::Raider::Context->new(@_) }

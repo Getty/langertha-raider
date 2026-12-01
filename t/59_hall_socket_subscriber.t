@@ -24,8 +24,8 @@ $hall->protocol;
 my $client = IO::Socket::UNIX->new( Peer => $hall->socket_path ) or die "connect: $!";
 $client->autoflush(1);
 print $client $json->encode({ type => 'subscribe', payload => { filter => 'raider.' } }), "\n";
-wait_until( $hall, sub { @{ $hall->{_subscribers} // [] } }, 5 );
-is( scalar @{ $hall->{_subscribers} }, 1, 'the client is subscribed' );
+wait_until( $hall, sub { @{ $hall->_subscribers } }, 5 );
+is( scalar @{ $hall->_subscribers }, 1, 'the client is subscribed' );
 
 my $spawn = $json->decode( do {
   my $cmd = IO::Socket::UNIX->new( Peer => $hall->socket_path ) or die "connect: $!";

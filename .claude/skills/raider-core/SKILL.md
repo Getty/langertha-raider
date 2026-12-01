@@ -27,6 +27,7 @@ Raider is the Perl-native agent runtime: one kernel, two profiles (ADR 0002) —
 | The engine | `Langertha::Raider` (`main_module`), `::Result`, `Langertha::Raid*`, `::EngineResolver`, `::Provider::*` |
 | The kernel | `::Application` — context, permissions, tools, hooks, subagents |
 | Context | `::Context`, `::Context::{Layout,Memory,Settings,Plugins,Skills,Agents,Frontmatter}` |
+| Shared roles | `::Role::HomeDir` (the `home` default — composed by `::Context`, `::Context::{Layout,Memory}` and `::MCP::Config`), `::Role::RealPath` (`_real` — composed by `::Context::{Layout,Memory}`) |
 | Surfaces | `::CLI` + `::CLI::*`, `::Hall` + `::Hall::*`, `::ACP::Client`, `::ACP::CLI` |
 | Tools | `::FileTools`, `::WebTools`, `::PerlTools`, `::BashTools`, `::SearchTools`, `::TodoTools`, `::AskTools`, `::PlanTools`, `::SkillTools`, `::AgentTools`, `::CronTools`, `::HallTools`, `::WorktreeTools` |
 | MCP | `::MCP`, `::MCP::{Config,HTTP,Server,Stdio,Resources,View}` |
@@ -125,6 +126,9 @@ usage, packs, tasks · `300`–`399` cron, monitor, worktrees.
 `t/lib/Test/Raider/` holds the helpers — `StubEngine`, `SeqEngine`, `MockAI`, `SlowAI`,
 `FakeHTTPS`, `LocalHTTP`, `MCPHTTP`, `FakeProc`, `Git`, `Hall`, `HallScenario`, `Scenario`,
 `Env`, `Live`. **Fake the engine and the transports with these** before inventing a new one.
+`Util` is not a fake: it exports the small functions many tests share (`buffer`, `collect`,
+`events`, `every_call_has_one_result`, `put`, `result_for`, `run_f`, `spew_json`, `text_of`)
+— import from it instead of copying one into a test.
 
 **No test may require a live API key or a live MCP server.** `t/live/` and
 `Test::Raider::Live` are the opt-in layer: `live_opt_in()` skips everything unless

@@ -9,6 +9,7 @@ use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( spew_json );
 use Langertha::Raider::Config;
 use Langertha::Raider::Context;
 use Langertha::Raider::Context::Plugins;
@@ -25,7 +26,6 @@ my $home = path(isolate_home())->realpath;
 $ENV{HOME} = "$home";
 
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
-sub spew_json { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_raw($json->encode($data)) }
 sub spew_yaml { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_utf8(YAML::PP->new->dump_string($data)) }
 
 sub project { path(tempdir(CLEANUP => 1))->realpath }

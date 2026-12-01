@@ -4,11 +4,12 @@ use strict;
 use warnings;
 use utf8;
 use Test2::V0;
-use Encode qw( decode_utf8 encode_utf8 );
+use Encode qw( encode_utf8 );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( buffer );
 isolate_home();
 use Langertha::Raider::CLI::Main;
 use Langertha::Raider::CLI::Output;
@@ -36,12 +37,6 @@ package My::Main {
   extends 'Langertha::Raider::CLI::Main';
   sub app_class { 'My::App' }
   __PACKAGE__->meta->make_immutable;
-}
-
-sub buffer {
-  my $buf = '';
-  open my $fh, '>:encoding(UTF-8)', \$buf or die $!;
-  return ( $fh, sub { $fh->flush; decode_utf8($buf) } );
 }
 
 sub main_run {

@@ -3,8 +3,9 @@ package Langertha::Raider::Context::Layout;
 our $VERSION = '0.505';
 use Moose;
 use namespace::autoclean;
-use Path::Tiny;
 use Langertha::Raider::Home;
+
+with 'Langertha::Raider::Role::HomeDir', 'Langertha::Raider::Role::RealPath';
 
 =head1 SYNOPSIS
 
@@ -83,8 +84,6 @@ has home => (
   isa        => 'Maybe[Str]',
   lazy_build => 1,
 );
-
-sub _build_home { $_[0]->home_class->home_dir }
 
 =attr claude_home
 
@@ -372,20 +371,6 @@ sub _has_project_claude_dir {
   my $claude = $dir->child('.claude');
   return 0 unless -d $claude;
   return $self->_home_claude_dirs->{ $self->_real($claude)->stringify } ? 0 : 1;
-}
-
-# The real path of $p; for a path that does not exist, the real path of its
-# nearest existing ancestor with the rest appended.
-sub _real {
-  my ( $self, $p ) = @_;
-  my $path = path($p)->absolute;
-  my @rest;
-  until (-e $path || $path->is_rootdir) {
-    unshift @rest, $path->basename;
-    $path = $path->parent;
-  }
-  my $real = eval { $path->realpath } // $path;
-  return @rest ? $real->child(@rest) : $real;
 }
 
 __PACKAGE__->meta->make_immutable;

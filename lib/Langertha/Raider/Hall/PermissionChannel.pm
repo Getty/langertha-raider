@@ -5,7 +5,6 @@ use Moose;
 use namespace::autoclean;
 use Future;
 use IO::Async::Listener;
-use IO::Async::Stream;
 use IO::Socket::UNIX;
 use JSON::MaybeXS;
 use Path::Tiny;

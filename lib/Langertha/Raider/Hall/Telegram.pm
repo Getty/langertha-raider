@@ -366,7 +366,7 @@ sub _save_history {
   my $file = $dir->child("$chat_id.json");
   my $history = eval { JSON::MaybeXS->new->decode($file->slurp_utf8) } // [];
   push @$history, $update;
-  $file->spew_utf8(JSON::MaybeXS->new->encode($history));
+  $file->spew_utf8(JSON::MaybeXS->new(canonical => 1)->encode($history));
 }
 
 sub send_message {

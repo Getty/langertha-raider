@@ -9,6 +9,7 @@ use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env );
+use Test::Raider::Util qw( put );
 use Langertha::Raider::Context::Agents;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context;
@@ -25,13 +26,6 @@ my $home = path(tempdir(CLEANUP => 1))->realpath;
 $ENV{HOME} = "$home";
 
 my $w = path(tempdir(CLEANUP => 1))->realpath;
-sub put {
-  my ( $base, $rel, $text ) = @_;
-  my $f = path($base)->child($rel);
-  $f->parent->mkpath;
-  $f->spew_utf8($text);
-  return $f;
-}
 sub agent_md {
   my ( %fm ) = @_;
   my $body = delete $fm{body} // 'Body.';

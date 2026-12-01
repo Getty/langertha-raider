@@ -16,7 +16,6 @@ socket, so nothing outside the hall process can call them.
 
 use Moose;
 use namespace::autoclean;
-use JSON::MaybeXS;
 
 has hall => (
   is => 'ro',

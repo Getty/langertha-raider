@@ -5,12 +5,13 @@ use strict;
 use warnings;
 use utf8;
 use Test2::V0;
-use Encode qw( decode_utf8 );
+use Encode ();
 use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( buffer events );
 isolate_home();
 use Test::Raider::SeqEngine;
 use Langertha::Raider::CLI::Main;
@@ -23,12 +24,6 @@ package My::Main {
   extends 'Langertha::Raider::CLI::Main';
   sub app_class { 'Test::Raider::SeqEngine::App' }
   __PACKAGE__->meta->make_immutable;
-}
-
-sub buffer {
-  my $buf = '';
-  open my $fh, '>:encoding(UTF-8)', \$buf or die $!;
-  return ( $fh, sub { $fh->flush; decode_utf8($buf) } );
 }
 
 sub main_run {
@@ -47,7 +42,6 @@ sub main_run {
 
 my $json = JSON::MaybeXS->new(utf8 => 1);
 sub journals { my ( $root ) = @_; my $d = path($root, '.raider', 'sessions'); -d $d ? sort $d->children(qr/\.jsonl\z/) : () }
-sub events   { map { $json->decode($_) } path($_[0])->lines_raw({ chomp => 1 }) }
 
 my $secret = 'sk-secret-4711';
 sub base { ( '-r', $_[0], '-e', 'openai', '-k', $secret, '-m', 'seq-model', '--no-trace', '--dangerously-skip-permissions' ) }

@@ -6,10 +6,9 @@ use warnings;
 use utf8;
 use Test2::V0;
 use File::Temp qw( tempdir );
-use JSON::MaybeXS ();
-use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( events );
 isolate_home();
 use Test::Raider::SeqEngine;
 use IO::Async::Loop;
@@ -32,9 +31,6 @@ package My::App {
 }
 
 sub app { My::App->new(root => $_[0], engine => 'openai', api_key => 'test', model => 'seq-model', permission_mode => 'bypassPermissions', @_[1 .. $#_]) }
-
-my $json = JSON::MaybeXS->new(utf8 => 1);
-sub events { map { $json->decode($_) } path($_[0])->lines_raw({ chomp => 1 }) }
 
 subtest 'a completed run: journal, consumer, outcome' => sub {
   my $root = tempdir(CLEANUP => 1);

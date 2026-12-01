@@ -3,7 +3,6 @@ package Langertha::Raider::BashTools;
 our $VERSION = '0.505';
 use Moose;
 use namespace::autoclean;
-use Carp qw( croak );
 use Encode ();
 use Future;
 use Future::AsyncAwait;

@@ -368,7 +368,7 @@ sub _subscribe {
     return if $@;
     $cb->($evt);
   });
-  push @{ $self->hall->{_subscribers} ||= [] }, {
+  push @{ $self->hall->_subscribers }, {
     stream => $sub_stream, filter => $filter,
   };
   return $sub_stream;
@@ -542,7 +542,7 @@ sub _request_permission {
   };
   my $msg = { jsonrpc => '2.0', id => $id, method => 'session/request_permission',
     params => { sessionId => $session_id, toolCall => $call, options => \@options } };
-  $session->{stream}->write(JSON::MaybeXS->new->encode($msg) . "\n");
+  $session->{stream}->write(JSON::MaybeXS->new(canonical => 1)->encode($msg) . "\n");
   return $future;
 }
 
@@ -591,20 +591,20 @@ sub _reply {
   my ($self, $stream, $id, $result) = @_;
   return unless defined $id;
   my $msg = { jsonrpc => '2.0', id => $id, result => $result };
-  $stream->write(JSON::MaybeXS->new->encode($msg) . "\n");
+  $stream->write(JSON::MaybeXS->new(canonical => 1)->encode($msg) . "\n");
 }
 
 sub _reply_err {
   my ($self, $stream, $id, $code, $message) = @_;
   return unless defined $id;
   my $msg = { jsonrpc => '2.0', id => $id, error => { code => $code, message => $message } };
-  $stream->write(JSON::MaybeXS->new->encode($msg) . "\n");
+  $stream->write(JSON::MaybeXS->new(canonical => 1)->encode($msg) . "\n");
 }
 
 sub _notify {
   my ($self, $stream, $method, $params) = @_;
   my $msg = { jsonrpc => '2.0', method => $method, params => $params };
-  $stream->write(JSON::MaybeXS->new->encode($msg) . "\n");
+  $stream->write(JSON::MaybeXS->new(canonical => 1)->encode($msg) . "\n");
 }
 
 __PACKAGE__->meta->make_immutable;

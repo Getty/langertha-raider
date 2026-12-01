@@ -4,7 +4,7 @@ our $VERSION = '0.505';
 
 use strict;
 use warnings;
-use Getopt::Long qw( GetOptions );
+use Getopt::Long ();
 use JSON::MaybeXS ();
 use Term::ANSIColor qw( colored );
 use Term::ReadLine;

@@ -8,6 +8,8 @@ use IO::Async::Loop;
 use JSON::MaybeXS qw( JSON );
 use Langertha::Raider;
 use Langertha::Raider::ToolArgs qw( tool_args_problems );
+use lib 't/lib';
+use Test::Raider::Util qw( every_call_has_one_result result_for run_f text_of );
 
 # ADR 0005, step "validate" of the one execution path: a call whose arguments
 # clearly break the inputSchema the model was shown -- a required key missing,
@@ -197,39 +199,6 @@ sub raider {
     %$args,
   );
   return ( $raider, $engine, $mcp, \@events );
-}
-
-# Runs $f on the loop; a hang fails the test instead of CI.
-sub run_f {
-  my ( $f ) = @_;
-  my $ok = eval {
-    local $SIG{ALRM} = sub { die "TIMEOUT: raid hung\n" };
-    alarm 10;
-    $loop->await($f);
-    alarm 0;
-    1;
-  };
-  alarm 0;
-  die $@ unless $ok;
-  return $f->get;
-}
-
-# The result the model got for the call with wire id $id.
-sub result_for {
-  my ( $engine, $id ) = @_;
-  my ( $r ) = grep { $_->{tool_call}{id} eq $id } @{ $engine->captured };
-  return $r && $r->{result};
-}
-
-sub text_of { join '', map { $_->{text} // '' } @{ $_[0]{content} // [] } }
-
-# Checks that every tool.call has exactly one tool.result, and no result is
-# without its call.
-sub every_call_has_one_result {
-  my ( $events, $label ) = @_;
-  my %n;
-  $n{ $_->{call} }{ $_->{type} }++ for @$events;
-  is \%n, { map { $_ => { 'tool.call' => 1, 'tool.result' => 1 } } keys %n }, $label;
 }
 
 subtest 'MCP tool: a missing required key does not run the tool' => sub {

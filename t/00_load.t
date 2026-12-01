@@ -4,6 +4,7 @@
 use strict;
 use warnings;
 use Test2::Bundle::More;
+use Module::Runtime qw( require_module );
 
 ok(eval { require Langertha::Raider::CLI; 1 },            'load Langertha::Raider::CLI')            or diag $@;
 ok(eval { require Langertha::Raider::FileTools; 1 }, 'load Langertha::Raider::FileTools') or diag $@;
@@ -21,7 +22,7 @@ for my $module (qw(
   Langertha::Raider::Session::Journal
   Langertha::Raider::SessionStore
 )) {
-  ok(eval "require $module; 1", 'load '.$module) or diag $@;
+  ok(eval { require_module($module); 1 }, 'load '.$module) or diag $@;
 }
 
 # Loading a parent module alone has to pull in the classes it instantiates;

@@ -6,6 +6,7 @@ use utf8;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( put );
 my $home = isolate_home();
 use Encode qw( decode_utf8 );
 use File::Temp qw( tempdir );
@@ -40,7 +41,6 @@ delete @ENV{qw( VISUAL EDITOR )};
 }
 
 sub project { path(tempdir( CLEANUP => 1 ))->realpath }
-sub put { my ( $base, $rel, $text ) = @_; $base->child($rel)->touchpath->spew_utf8($text) }
 
 sub claude_project {
   my $p = project();

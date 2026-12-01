@@ -11,6 +11,8 @@ use Path::Tiny;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context::Settings;
 use Langertha::Raider::Hooks;
+use lib 't/lib';
+use Test::Raider::Util qw( spew_json );
 
 # Each plugin is "installed" from its checkout into a temp ~/.claude
 # (installed_plugins.json + enabledPlugins), so its own hooks/hooks.json,
@@ -34,8 +36,6 @@ my $claude = $home->child('.claude');
 my $loop = IO::Async::Loop->new;
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 my $T = JSON::MaybeXS->true;
-
-sub spew_json { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_raw($json->encode($data)) }
 
 # A runner for $proj with only plugin $name installed and enabled.
 sub runner_for {

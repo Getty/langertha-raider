@@ -4,7 +4,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use JSON::PP ();
+use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
@@ -32,7 +32,7 @@ PERL
 sub runs {
   my $log = path( $ENV{FAKE_ARGV_LOG} );
   return [] unless -e $log;
-  return [ map { JSON::PP->new->decode($_) } $log->lines ];
+  return [ map { JSON::MaybeXS->new->decode($_) } $log->lines ];
 }
 
 # The values of each FLAG before the -- in $argv.

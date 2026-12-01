@@ -17,12 +17,12 @@ C<install> to drive a running hall over its control socket.
 use strict;
 use warnings;
 use Path::Tiny;
-use Getopt::Long qw( GetOptions );
+use Getopt::Long ();
 use JSON::MaybeXS ();
 use IO::Async::Loop;
 use IO::Async::Stream;
 use IO::Socket::UNIX;
-use POSIX qw(WNOHANG);
+use POSIX ();
 use Socket qw(SOCK_STREAM);
 use YAML::PP;
 use Langertha::Raider::EngineResolver;
@@ -313,7 +313,7 @@ sub run_status {
   die "Hall not running (no socket found)\n" unless -e $socket;
 
   my $result = _send_command($socket, { type => 'command', payload => { cmd => 'status' } });
-  print JSON::MaybeXS->new(pretty => 1)->encode($result), "\n";
+  print JSON::MaybeXS->new(pretty => 1, canonical => 1)->encode($result), "\n";
   return 0;
 }
 
@@ -361,7 +361,7 @@ sub _send_command {
   my $loop = IO::Async::Loop->new;
   $loop->add($stream);
 
-  my $json = JSON::MaybeXS->new->encode($msg);
+  my $json = JSON::MaybeXS->new(canonical => 1)->encode($msg);
   $stream->write("$json\n");
 
   $loop->run;

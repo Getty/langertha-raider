@@ -321,9 +321,7 @@ use warnings;
 use Path::Tiny;
 use IO::Async::Loop;
 use IO::Async::Stream;
-use IO::Async::Timer;
 use JSON::MaybeXS;
-use POSIX qw(WNOHANG);
 use Time::HiRes ();
 use YAML::PP;
 use Moose;
@@ -333,7 +331,6 @@ use IO::Async::Process;
 use IO::Async::Timer::Countdown;
 use IO::Socket::UNIX;
 use File::Which ();
-use Net::Async::HTTP;
 use Langertha::Raider::Binary qw( packed_binary );
 use Langertha::Raider::Config;
 use Langertha::Raider::Hall::ACP;
@@ -831,6 +828,13 @@ sub _build_protocol {
   $p;
 }
 
+# The control socket: its listener, the streams of its clients, the bus
+# subscribers ({ stream, filter }) and the command handlers by name.
+has _listener       => ( is => 'rw', init_arg => undef );
+has _client_streams => ( is => 'ro', default => sub { [] }, init_arg => undef );
+has _subscribers    => ( is => 'ro', default => sub { [] }, init_arg => undef );
+has _cmd_handlers   => ( is => 'ro', default => sub { {} }, init_arg => undef );
+
 sub BUILD {
   my ($self) = @_;
   $self->root->mkpath unless -d $self->root;
@@ -841,7 +845,6 @@ sub run {
   my $loop = $self->loop;
 
   $self->_setup_socket;
-  $self->_setup_mcp_socket if $self->_want_mcp_socket;
   $self->_setup_event_broadcaster;
   $self->_setup_signal_handlers;
   $self->protocol;
@@ -856,12 +859,6 @@ sub run {
   $self->_emit('hall.started', { root => $self->root->stringify });
 
   $loop->run;
-}
-
-sub _want_mcp_socket {
-  my ($self) = @_;
-  my $conf = $self->config;
-  return $conf->{mcp} && $conf->{mcp}{enable};
 }
 
 sub _setup_socket {
@@ -886,16 +883,12 @@ sub _setup_socket {
   $loop->add($listener);
 
   $listener->listen(handle => $sock);
-  $self->{_listener} = $listener;
-}
-
-sub _setup_mcp_socket {
-  my ($self) = @_;
+  $self->_listener($listener);
 }
 
 sub _setup_event_broadcaster {
   my ($self) = @_;
-  $self->{_subscribers} = [];
+  @{$self->_subscribers} = ();
 }
 
 sub _setup_cron {
@@ -938,7 +931,7 @@ sub _handle_client {
     },
   );
   $self->loop->add($stream);
-  push @{$self->{_client_streams}}, $stream;
+  push @{$self->_client_streams}, $stream;
 }
 
 sub _process_client_frames {
@@ -958,7 +951,7 @@ sub _process_client_frames {
   my $payload = $msg->{payload} // {};
 
   if ($type eq 'subscribe') {
-    push @{$self->{_subscribers}}, { stream => $stream, filter => $payload->{filter} // '' };
+    push @{$self->_subscribers}, { stream => $stream, filter => $payload->{filter} // '' };
     return;
   }
 
@@ -975,7 +968,7 @@ sub _handle_command {
   my ($self, $stream, $payload) = @_;
   my $cmd = $payload->{cmd} // '';
 
-  my $handler = $self->{_cmd_handlers}{$cmd};
+  my $handler = $self->_cmd_handlers->{$cmd};
   if (!$handler) {
     my $err = $self->_wire_json->encode({error => "unknown command: $cmd"});
     $stream->write("$err\n");
@@ -1023,7 +1016,7 @@ sub _emit {
   # Closed streams leave the list; a subscriber whose filter does not match
   # stays, and so does one added while this event went out.
   my %closed;
-  for my $sub (@{[ @{$self->{_subscribers} // []} ]}) {
+  for my $sub (@{[ @{$self->_subscribers} ]}) {
     my $stream = $sub->{stream};
     unless ($stream && $self->_stream_opened($stream)) {
       $closed{$sub} = 1;
@@ -1033,7 +1026,7 @@ sub _emit {
     next if $filter ne '' && substr($type, 0, length($filter)) ne $filter;
     eval { $stream->write("$json\n") };
   }
-  $self->{_subscribers} = [ grep { !$closed{$_} } @{$self->{_subscribers} // []} ];
+  @{$self->_subscribers} = grep { !$closed{$_} } @{$self->_subscribers};
 }
 
 # Whether a subscriber's stream can still be written to: an
@@ -1045,27 +1038,22 @@ sub _stream_opened {
   return $handle && $handle->opened;
 }
 
-sub _broadcast_to_socket {
-  my ($self, $type, $data) = @_;
-  $self->_emit($type, $data);
-}
-
 sub _unsubscribe_stream {
   my ($self, $stream) = @_;
-  @{$self->{_subscribers}} = grep { $_->{stream} ne $stream } @{$self->{_subscribers}};
-  @{$self->{_client_streams}} = grep { $_ ne $stream } @{$self->{_client_streams}};
+  @{$self->_subscribers} = grep { $_->{stream} ne $stream } @{$self->_subscribers};
+  @{$self->_client_streams} = grep { $_ ne $stream } @{$self->_client_streams};
 }
 
 sub _register_cmd {
   my ($self, $name, $handler) = @_;
-  $self->{_cmd_handlers}{$name} = $handler;
+  $self->_cmd_handlers->{$name} = $handler;
 }
 
 sub _persist_queue {
   my ($self, $slot) = @_;
   my $queue = $self->singleton_queues->{$slot} // [];
   my $file = $self->state_dir->child("$slot.queue.json");
-  $file->spew_utf8(JSON::MaybeXS->new->encode($queue));
+  $file->spew_utf8(JSON::MaybeXS->new(canonical => 1)->encode($queue));
 }
 
 sub _setup_signal_handlers {

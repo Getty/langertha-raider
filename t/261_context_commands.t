@@ -9,6 +9,8 @@ use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context::Skills;
+use lib 't/lib';
+use Test::Raider::Util qw( put );
 
 # Commands are skills: a commands root is searched recursively for *.md,
 # named by the path with ':' between directories, kind 'command'. A skill
@@ -27,13 +29,6 @@ delete $ENV{CLAUDE_CONFIG_DIR};
 my $home = path(tempdir(CLEANUP => 1))->realpath;
 $ENV{HOME} = "$home";
 
-sub put {
-  my ( $base, $rel, $text ) = @_;
-  my $f = path($base)->child($rel);
-  $f->parent->mkpath;
-  $f->spew_utf8($text);
-  return $f;
-}
 sub cmd   { "---\ndescription: $_[0]\n---\nbody of $_[0] \$ARGUMENTS\n" }
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 sub names { [ map { $_->{name} } $_[0]->skills ] }

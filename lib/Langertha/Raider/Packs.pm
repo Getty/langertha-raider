@@ -7,7 +7,6 @@ use warnings;
 use Carp qw( croak );
 use Path::Tiny;
 use YAML::PP ();
-use JSON::MaybeXS ();
 use File::ShareDir ();
 
 use Langertha::Raider::Home;

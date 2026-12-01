@@ -6,6 +6,8 @@ use Test2::V0;
 use Future;
 use IO::Async::Loop;
 use Langertha::Raider::WebTools qw( build_web_tools_server );
+use lib 't/lib';
+use Test::Raider::Util qw( text_of );
 
 local @ENV{qw( BRAVE_API_KEY SERPER_API_KEY GOOGLE_API_KEY GOOGLE_CSE_ID )};
 
@@ -42,7 +44,6 @@ my $ws = Fake::Search->new;
 my $server = build_web_tools_server( loop => $loop, web_search => $ws, fetch_timeout => 5 );
 my ($tool) = grep { $_->name eq 'web_search' } @{ $server->tools };
 my $search = sub { $tool->code->( $tool, { query => 'perl', @_ } ) };
-sub text_of { join '', map { $_->{text} // '' } @{ $_[0]{content} // [] } }
 sub urls_of { [ text_of( $_[0] ) =~ m{^    (\S+://\S+|mailto:\S+)$}mg ] }
 
 subtest 'the schema' => sub {

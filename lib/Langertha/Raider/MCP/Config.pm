@@ -9,6 +9,8 @@ use Path::Tiny;
 use Scalar::Util qw( looks_like_number );
 use Langertha::Raider::Home;
 
+with 'Langertha::Raider::Role::HomeDir';
+
 =head1 SYNOPSIS
 
     # Internal to Langertha-Raider -- no API promise.
@@ -172,8 +174,6 @@ has home => (
   isa        => 'Maybe[Str]',
   lazy_build => 1,
 );
-
-sub _build_home { $_[0]->home_class->home_dir }
 
 has claude_home => (
   is         => 'ro',

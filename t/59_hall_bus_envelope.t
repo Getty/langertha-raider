@@ -30,7 +30,7 @@ my $canonical = JSON::MaybeXS->new( canonical => 1 );
 sub subscribe_raw {
   my ( $hall ) = @_;
   my @raw;
-  push @{ $hall->{_subscribers} //= [] }, { filter => '',
+  push @{ $hall->_subscribers }, { filter => '',
     stream => Langertha::Raider::Hall::ACP::SubStream->new( cb => sub { push @raw, $_[0] } ) };
   return \@raw;
 }

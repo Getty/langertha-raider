@@ -11,6 +11,7 @@ use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( buffer );
 isolate_home();
 use Test::Raider::SeqEngine;
 use Langertha::Raider::CLI::Main;
@@ -45,12 +46,6 @@ package My::Main {
   extends 'Langertha::Raider::CLI::Main';
   sub app_class { 'Test::Raider::SeqEngine::App' }
   __PACKAGE__->meta->make_immutable;
-}
-
-sub buffer {
-  my $buf = '';
-  open my $fh, '>:encoding(UTF-8)', \$buf or die $!;
-  return ( $fh, sub { $fh->flush; decode_utf8($buf) } );
 }
 
 sub input { my ( $text ) = @_; open my $fh, '<', \$text or die $!; $fh }

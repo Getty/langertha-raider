@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( put );
 isolate_home();
 use File::Temp qw( tempdir );
 use Path::Tiny;
@@ -14,7 +15,6 @@ use Langertha::Raider::CLI;
 delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY RAIDER_HALL_SOCKET RAIDER_PACK_DIRS CLAUDE_CONFIG_DIR )};
 
 sub project { path(tempdir(CLEANUP => 1))->realpath }
-sub put { my ( $base, $rel, $text ) = @_; $base->child($rel)->touchpath->spew_utf8($text) }
 sub agent { "---\ndescription: $_[0] agent.\n---\nbody of $_[0]\n" }
 
 sub agent_text {

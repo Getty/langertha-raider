@@ -9,6 +9,7 @@ use Path::Tiny;
 use IO::Async::Loop;
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Util qw( text_of );
 isolate_home();
 use Test::Raider::LocalHTTP;
 use Langertha::Raider::WebTools qw( build_web_tools_server );
@@ -36,7 +37,6 @@ sub tool_of {
   my ($tool) = grep { $_->name eq 'web_fetch' } @{ $server->tools };
   return sub { $tool->code->( $tool, { @_ } ) };
 }
-sub text_of { join '', map { $_->{text} // '' } @{ $_[0]{content} // [] } }
 
 my $fetch = tool_of( answer => sub { push @asked, $_[0]; Future->done('Forty-two.') } );
 

@@ -6,7 +6,6 @@ use Future;
 use Future::AsyncAwait;
 use Time::HiRes qw( gettimeofday tv_interval );
 use Carp qw( croak carp );
-use Module::Runtime qw( use_module );
 use Scalar::Util qw( blessed refaddr weaken );
 use JSON::MaybeXS qw( JSON );
 use Log::Any qw( $log );

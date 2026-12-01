@@ -250,7 +250,7 @@ subtest 'ACP: cancel answers a waiting prompt and drops it' => sub {
 subtest 'a filtered subscriber stays through events it does not want' => sub {
   my ( $hall ) = fake_hall();
   my @got;
-  push @{ $hall->{_subscribers} }, { filter => 'raider.',
+  push @{ $hall->_subscribers }, { filter => 'raider.',
     stream => Langertha::Raider::Hall::ACP::SubStream->new( cb => sub { push @got, $json->decode( $_[0] )->{type} } ) };
   $hall->_emit( 'session.bound', { binding => 'x', session => 'y' } );
   $hall->_emit( 'raider.queued', { slot => '1ivar' } );

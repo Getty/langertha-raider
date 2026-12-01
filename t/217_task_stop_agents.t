@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( text_of );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -30,8 +31,6 @@ my @roots;
 sub root { my $dir = Path::Tiny->tempdir; push @roots, $dir; $dir->realpath }
 
 sub app { slow_app( root => ''.root(), permission_mode => 'bypassPermissions', @_ ) }
-
-sub text_of { my ( $m ) = @_; my $c = $m->{content}; ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '' }
 
 # The result texts of the calls named $name, in the order they came back.
 sub texts_of {

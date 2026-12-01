@@ -3,7 +3,6 @@ package Langertha::Raider::Cron;
 our $VERSION = '0.505';
 use strict;
 use warnings;
-use Carp qw( croak );
 use Digest::SHA ();
 use POSIX ();
 

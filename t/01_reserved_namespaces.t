@@ -4,6 +4,7 @@
 use strict;
 use warnings;
 use Test2::Bundle::More;
+use Module::Runtime qw( require_module );
 
 for my $module (qw(
   App::Raider
@@ -13,7 +14,7 @@ for my $module (qw(
   App::Raider::Skill
   App::Raider::WebTools
 )) {
-  ok(eval "require $module; 1", 'load '.$module) or diag $@;
+  ok(eval { require_module($module); 1 }, 'load '.$module) or diag $@;
   ok(!$module->can('new') && !$module->can('run'), $module.' is a stub without behavior');
 }
 

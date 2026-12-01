@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( put );
 isolate_home();
 use Encode qw( decode_utf8 );
 use File::Temp qw( tempdir );
@@ -19,7 +20,6 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY DEEPSEEK_API_KEY
 delete $ENV{CLAUDE_CONFIG_DIR};
 
 sub project { path(tempdir(CLEANUP => 1))->realpath }
-sub put { my ( $base, $rel, $text ) = @_; $base->child($rel)->touchpath->spew_utf8($text) }
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 
 subtest 'Context::reload: memory, settings, env, skills' => sub {

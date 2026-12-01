@@ -5,6 +5,7 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
+use Test::Raider::Util qw( text_of );
 isolate_home();
 BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
@@ -23,10 +24,6 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY RAIDER_HALL_SOCKET RAIDER_PACK_
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 my @dirs;
 sub tmpdir { my $d = Path::Tiny->tempdir; push @dirs, $d; $d->realpath }
-
-sub collect { my ( $list ) = @_; return sub { my ( $type, %p ) = @_; push @$list, { type => $type, %p } } }
-
-sub text_of { my ( $m ) = @_; my $c = $m->{content}; ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '' }
 
 # The results of the calls named $name, in the order they came back: { text, error }.
 sub results_of {
