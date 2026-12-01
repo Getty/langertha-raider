@@ -1,0 +1,17 @@
+---
+class: standard
+completed: 2026-12-01T04:58:03Z
+created: 2026-12-01T02:13:17Z
+id: 187
+priority: low
+started: 2026-12-01T04:58:03Z
+status: done
+tags:
+- cleanup
+title: 'lib cleanup: 12 unused imports and dead code in Hall.pm'
+updated: 2026-12-01T04:58:08Z
+---
+
+Unused imports (each checked with grep -nw): Raider.pm:9 Module::Runtime use_module; Hall.pm:324 IO::Async::Timer, :326 POSIX WNOHANG, :336 Net::Async::HTTP; Hall/CLI.pm:25 WNOHANG (make it use POSIX ()), Hall/CLI.pm:20 and ACP/CLI.pm:7 GetOptions (calls are fully qualified); croak in BashTools.pm:6, Cron.pm:6, CronTools.pm:6; Monitor.pm:7 List::Util min; JSON::MaybeXS in Hall/MCP.pm:19 and Packs.pm:10; Hall/PermissionChannel.pm:8 IO::Async::Stream. Binary: build-binary.sh names IO::Async::**, Net::Async::HTTP, Module::Runtime explicitly, so no effect. Dead code in Hall.pm: _broadcast_to_socket (~1048, no caller), _setup_mcp_socket (~892, empty body since b3ae744) with its gate _want_mcp_socket (~861) and the call at ~844 (mcp.enable is undocumented and untested). Application.pm _engine_yml_options and _engine_args are only called from t/27 and t/36.
+
+done in 5c89693
