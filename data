@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-01T02:13:28Z
+id: 189
+priority: low
+status: backlog
+tags:
+- cleanup
+title: 'Context helpers copied: _real, _build_home, _build_claude_home, process-group
+  handling'
+updated: 2026-12-01T04:58:18Z
+---
+
+_real is identical in Context/Layout.pm:379 and Context/Memory.pm:410 (Context.pm:990 differs only by stringify). _build_home identical in Context:186, Layout:87, Memory:86, MCP/Config:176. _build_claude_home exists in 6 files in 3 versions (Context/Layout/Memory guard on home or CLAUDE_CONFIG_DIR; Plugins:82 and Settings:83 call it without home; MCP/Config:184 passes home, no guard): merge the identical ones first, the variants need a decision whether the differences are intended. Process groups: fork + setpgrp + signal reset in SlashCommand.pm:458, BashTools.pm:474, Monitor.pm:198; group kill kill(sig => -pid) || kill(sig => pid) in SlashCommand 498/504, BashTools 672, Monitor 406, CLI/Runner 420. ADR 0024 and 0031 decide the behaviour, not a shared helper; child-process code, not trivially neutral.
+
+mostly done in 5c89693; the rest is tracked on k193 (and k190 stays a decision card). Review fixes: text_of loosened in t/102, 103, 175, 204, 205 (they lose the implicit check that content is a block list).
