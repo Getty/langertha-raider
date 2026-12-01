@@ -1,0 +1,17 @@
+---
+class: standard
+created: 2026-12-01T02:13:23Z
+id: 188
+priority: low
+status: backlog
+tags:
+- cleanup
+- tests
+title: 'Tests: shared helpers (buffer, text_of, spew_json, ...), JSON::PP usage, string-eval
+  require'
+updated: 2026-12-01T04:58:13Z
+---
+
+Copies across t/: buffer 21 files (14 identical, 4 variants), text_of 15 (two shapes), spew_json 7, events/lines JSONL reader 5, collect 6, tempdir+realpath 44, put 8, alarm-guarded run_f 4, every_call_has_one_result 4, result_for 3. Home: t/lib/Test/Raider/. t/196_application_bash.t:55,81 calls JSON::PP::true() without use JSON::PP (works only by accident); t/59_hall_packed_binary.t:7 has an unused use JSON::PP (); t/59_hall_provider_alias.t and t/59_hall_raider_fields.t decode with JSON::PP->new. LEAVE the fake raider scripts in heredocs (separate processes, core modules only), scripts/verify-binary.sh, YAML::PP boolean => JSON::PP, and -M JSON::PP in build-binary.sh:164 (CLI/Machine.pm:257 loads it by name). t/00_load.t:24 and t/01_reserved_namespaces.t:16 use eval "require $module": use Module::Runtime. Tests use three frameworks (Test::More 9 files, Test2::Bundle::More 17, rest Test2::V0): own card if wanted.
+
+mostly done in 5c89693; the rest is tracked on k193 (and k190 stays a decision card). Review fixes: text_of loosened in t/102, 103, 175, 204, 205 (they lose the implicit check that content is a block list).
