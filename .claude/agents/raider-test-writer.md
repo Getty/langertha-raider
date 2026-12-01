@@ -21,9 +21,9 @@ behavior seems wrong, stop and ask.
 
 Hard rule: **no test may require a live API key or a live MCP server.** Fake the
 engine and transports with the helpers in `t/lib/Test/Raider/` (`StubEngine`,
-`SeqEngine`, `Hall`, `FakeHTTPS`, `Env`; `Util` holds the small functions tests share) before inventing a new one;
-`t/live/` and
-`Test::Raider::Live` are the opt-in live layer.
+`SeqEngine`, `Hall`, `FakeHTTPS`, `Env`; `Util` holds the small functions tests
+share) before inventing a new one; `t/live/` and `Test::Raider::Live` are the
+opt-in live layer.
 
 Live tests (real API keys) only run behind an explicit opt-in env flag, never
 merely because a key happens to be set (karr #13). Read the ticket, the relevant
