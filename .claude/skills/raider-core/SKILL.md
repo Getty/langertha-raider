@@ -13,7 +13,7 @@ Raider is the Perl-native agent runtime: one kernel, two profiles (ADR 0002) —
 ## Three sources of truth, in this order
 
 1. **`CONTEXT.md`** — vision and vocabulary. Read before any non-trivial change.
-2. **`docs/adr/`** — every decision, 0001 to 0032. **Anything not recorded there is not
+2. **`docs/adr/`** — every decision, 0001 to 0034. **Anything not recorded there is not
    decided.** Don't invent architecture beyond it; flag gaps as karr tickets or questions.
 3. **The karr board** — the work itself. Work in the small vertical slices the tickets
    describe; no big-bang rewrite.
@@ -126,6 +126,8 @@ usage, packs, tasks · `300`–`399` cron, monitor, worktrees.
 `t/lib/Test/Raider/` holds the helpers — `StubEngine`, `SeqEngine`, `MockAI`, `SlowAI`,
 `FakeHTTPS`, `LocalHTTP`, `MCPHTTP`, `FakeProc`, `Git`, `Hall`, `HallScenario`, `Scenario`,
 `Env`, `Live`. **Fake the engine and the transports with these** before inventing a new one.
+`Env` also exports `dev_raider`, which points hall tests at the `raider` of this dist
+(`bin/raider`, or `script/raider` in the dzil build) instead of an installed one.
 `Util` is not a fake: it exports the small functions many tests share (`buffer`, `collect`,
 `events`, `every_call_has_one_result`, `put`, `result_for`, `run_f`, `spew_json`, `text_of`)
 — import from it instead of copying one into a test.
