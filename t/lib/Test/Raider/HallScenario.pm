@@ -140,6 +140,15 @@ sub _like {
   return _ok( $pass, $name, $pass ? () : ( "got:      " . ( $got // 'undef' ), "expected to match: $re" ) );
 }
 
+sub _skip {
+  my ( $name, $why ) = @_;
+  require Test2::API;
+  my $ctx = Test2::API::context( level => 1 );
+  $ctx->skip( $name, $why );
+  $ctx->release;
+  return 1;
+}
+
 #### The hall process
 
 {
@@ -408,6 +417,7 @@ sub run_hall_scenario {
   sub _ok   { Test::Raider::HallScenario::_ok(@_[ 1 .. $#_ ]) }
   sub _is   { Test::Raider::HallScenario::_is(@_[ 1 .. $#_ ]) }
   sub _like { Test::Raider::HallScenario::_like(@_[ 1 .. $#_ ]) }
+  sub _skip { Test::Raider::HallScenario::_skip(@_[ 1 .. $#_ ]) }
 
   sub execute {
     my ( $self ) = @_;
@@ -847,6 +857,8 @@ YAML
   # Nothing started by the run is left: no process works in the root.
   sub step_expect_quiet {
     my ( $self ) = @_;
+    return $self->_skip( 'no process of the run is left in the root', 'needs /proc/PID/cwd to see where a process works' )
+      unless $self->_sees_cwd;
     my @in = $self->_in_root;
     $self->_ok( !@in, 'no process of the run is left in the root', @in ? ( 'still there: ' . join( ' ', map { $_ . ' ' . ( eval { path( '/proc', $_, 'cmdline' )->slurp_raw } =~ tr/\0/ /r ) } @in ) ) : () );
     return;
@@ -1055,10 +1067,15 @@ YAML
     return;
   }
 
+  # Only a Linux /proc shows where a process works: OpenBSD and macOS have
+  # no /proc, DragonFly's has no cwd.
+  sub _sees_cwd { defined readlink '/proc/'.$$.'/cwd' }
+
   # Processes that work in the scenario's root: what a raider's tools started
-  # (bash runs there) and the raiders themselves.
+  # (bash runs there) and the raiders themselves; none to see without _sees_cwd.
   sub _in_root {
     my ( $self ) = @_;
+    return unless $self->_sees_cwd;
     my $root = $self->{root}->realpath->stringify;
     my @in;
     for my $dir ( path('/proc')->children(qr/\A\d+\z/) ) {
