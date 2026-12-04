@@ -1,4 +1,4 @@
-requires 'perl', '5.024';
+requires 'perl', '5.036';               # Skilletor does not compile on an older perl
 requires 'Data::MessagePack';
 requires 'Digest::SHA';
 requires 'File::ShareDir';

@@ -3,7 +3,8 @@ Revision history for Langertha-Raider
 {{$NEXT}}
 
   [Distribution]
-    - cpanfile: perl 5.24 is the declared minimum. JSON::MaybeXS is required
+    - cpanfile: perl 5.36 is the declared minimum: Skilletor, a requirement,
+      does not compile on an older perl. JSON::MaybeXS is required
       from 1.004000, the first release with JSON::MaybeXS->true and ->false,
       which raider calls. Langertha::Manifest is no longer listed: it ships
       with Langertha. Term::Choose and Term::Table are no longer
