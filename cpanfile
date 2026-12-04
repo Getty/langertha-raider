@@ -1,4 +1,4 @@
-requires 'perl', '5.036';               # Skilletor does not compile on an older perl
+requires 'perl', '5.036';
 requires 'Data::MessagePack';
 requires 'Digest::SHA';
 requires 'File::ShareDir';
@@ -24,12 +24,12 @@ requires 'Net::Async::MCP', '0.004';
 requires 'Net::Async::WebSearch', '0.003';
 requires 'Path::Tiny';
 requires 'Schedule::Cron';
-requires 'Skilletor', '0.001';
 requires 'Term::ANSIColor';
 requires 'Time::HiRes';
 requires 'URI';
 requires 'YAML::PP';
 recommends 'Term::ReadLine::Gnu';
+recommends 'Skilletor';                 # skills read from skilletor sources; needs a release with its Perl library
 
 on test => sub {
   requires 'Test2::Suite';

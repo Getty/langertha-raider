@@ -43,7 +43,8 @@ our @EXPORT_OK = qw( run_scenario_files );
 #            missing. The root is the repository root, so a Claude-layout
 #            scenario (.claude/ in `files:`) puts its worktrees in
 #            ROOT/.claude/worktrees, a native one in ROOT/.raider/worktrees.
-#   age:     { path => seconds }        how long ago the file was last modified (default: now)
+#   needs_skilletor: true               skipped unless Skilletor is installed with its Perl library
+#   age:     { path => seconds }       how long ago the file was last modified (default: now)
 #   http:    { /path => { status, type, body, location } }  a local web server
 #            (Test::Raider::LocalHTTP) on the application's loop; {{HTTP}} in
 #            the strings of `script:` (and in a location) is its base URL,
@@ -150,6 +151,10 @@ my $yaml  = YAML::PP->new( boolean => 'JSON::PP' );
 # The stdio MCP server of the tests ({{MCP_TEST_SERVER}}, run with {{PERL}}).
 my $MCP_TEST_SERVER = path(__FILE__)->parent->parent->parent->child('mcp-test-server.pl')->realpath->stringify;
 
+sub have_skilletor {
+  return eval { require Skilletor; require Skilletor::Config; 1 } && Skilletor->can('new') ? 1 : 0;
+}
+
 sub run_scenario_files {
   my ( @files ) = @_;
   run_scenario_file($_) for @files;
@@ -163,6 +168,8 @@ sub run_scenario_file {
   subtest "$name: " . ( $s->{title} // '' ) => sub {
     skip_all $s->{skip} if $s->{skip};
     skip_all 'needs git' if $s->{git} && !have_git();
+    skip_all 'needs a Skilletor with its Perl library (the release on CPAN since 0.009000 is a stub)'
+      if $s->{needs_skilletor} && !have_skilletor();
     local %ENV = %ENV;
     my @tmp  = ( Path::Tiny->tempdir, Path::Tiny->tempdir );   # held: removed at the end
     my ( $root, $home ) = map { $_->realpath } @tmp;

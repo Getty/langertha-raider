@@ -12,6 +12,10 @@ BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
     or plan skip_all => 'needs Langertha::Engine::Virtual (Langertha 0.504 or later)';
 }
+BEGIN {
+  eval { require Skilletor; require Skilletor::Config; 1 } && Skilletor->can('new')
+    or plan skip_all => 'needs a Skilletor with its Perl library (the release on CPAN since 0.009000 is a stub)';
+}
 use Encode ();
 use File::Which qw( which );
 use JSON::MaybeXS ();

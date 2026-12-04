@@ -1,4 +1,5 @@
 title: a skill an agent declares that is not installed is read from its skilletor source, without installing it (ADR 0020 section 6)
+needs_skilletor: true
 permission_mode: default
 files:
   CLAUDE.md: "Project.\n"

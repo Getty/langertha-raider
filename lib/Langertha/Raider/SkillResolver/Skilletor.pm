@@ -5,8 +5,6 @@ use Moose;
 use namespace::autoclean;
 use Path::Tiny;
 use Scalar::Util qw( blessed );
-use Skilletor;
-use Skilletor::Config;
 
 =head1 SYNOPSIS
 
@@ -49,6 +47,13 @@ network each time.
 does not render), a config error, a source that cannot be fetched or is
 not trusted yet: the name does not resolve, and L</why_unresolved> says
 why, prefixed C<skilletor:>. The briefing's refusal carries that reason.
+
+=item * B<Optional.> L<Skilletor> is recommended, not required. Its Perl
+library is needed here, and the release on CPAN since 0.009000 no longer
+has it (the Perl port is retired; the modules are empty stubs). Without a
+working library the resolver asks nothing: every name is unresolved, with
+one reason (L</why_unresolved>) saying what to install. The check is made
+once, at the first name asked for.
 
 =back
 
@@ -115,6 +120,27 @@ C<Skilletor>.
 =cut
 
 sub skilletor_class { 'Skilletor' }
+
+=method library_reason
+
+C<undef> when the L<Skilletor> library works (it loads and has C<new>), else
+the reason it cannot be used, prefixed C<skilletor:>. Checked once.
+
+=cut
+
+has _library_reason => ( is => 'ro', init_arg => undef, lazy_build => 1 );
+
+sub library_reason { $_[0]->_library_reason }
+
+sub _build__library_reason {
+  my ( $self ) = @_;
+  my $class = $self->skilletor_class;
+  my $ok = eval { ( my $file = "$class.pm" ) =~ s{::}{/}g; require $file; require Skilletor::Config; 1 };
+  return if $ok && $class->can('new') && Skilletor::Config->can('load');
+  return 'skilletor: the Skilletor Perl library is not available (the Perl port is retired from Skilletor 0.009000 on, '
+    .'where the modules are empty stubs); install a Skilletor release that ships the library, or install the skills '
+    .'with the skilletor command';
+}
 
 # Per name: { rec } when it resolved, { reason } (maybe undef) when not.
 has _answers => ( is => 'ro', isa => 'HashRef', init_arg => undef, default => sub { {} } );
@@ -186,6 +212,10 @@ sub _answer {
 sub _lookup {
   my ( $self, $name ) = @_;
   return { reason => $self->_failure } if defined $self->_failure;
+  if ( my $reason = $self->library_reason ) {
+    $self->_failure($reason);
+    return { reason => $reason };
+  }
   my $rec = eval { $self->skilletor->resolve_item( skill => $name ) };
   if ( my $error = $@ ) {
     $self->_failure( 'skilletor: '.$self->_one_line($error) );
