@@ -1,0 +1,84 @@
+---
+claimed_at: 2026-12-04T13:26:40Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T13:26:40Z
+created: 2026-12-04T09:02:55Z
+id: 194
+priority: high
+started: 2026-12-04T13:26:40Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '0.504 CPAN Testers: the FAIL reports of Langertha-Raider 0.504'
+updated: 2026-12-04T13:26:40Z
+---
+
+Langertha-Raider 0.504 on CPAN Testers (2026-12-04): 21 FAIL, 0 PASS. The causes below are grouped by the first failing file and its first message; they are leads, not findings.
+
+Groups (count, first failing file :: first message; perl/OS):
+  6x t/126_context_facade.t :: Unknown warnings category 'experimental::builtin' at …/Skilletor/JSON.pm line 85.
+     5.24.4/darwinish, 5.24.4/freebsd(2), 5.24.4/midnightbsd, 5.24.4/openbsd(2)
+  5x t/201_remote_session.t :: command failed: Cannot find 'raider' binary (set RAIDER_HALL_RAIDER_BIN or put it in $PATH) at …/Langertha/Raider/Hall.pm line N, <$fh> line 15.
+     5.38.5/linux, 5.42.2/linux, 5.42.3/linux, 5.44.0/linux(2)
+  5x t/201_remote_session.t :: command failed: Cannot find 'raider' binary (set RAIDER_HALL_RAIDER_BIN or put it in $PATH) at …/Langertha/Raider/Hall.pm line N.
+     5.44.0/freebsd(2), 5.44.0/linux(2), 5.44.0/midnightbsd
+  2x t/200_scenarios.t :: command failed: Cannot find 'raider' binary (set RAIDER_HALL_RAIDER_BIN or put it in $PATH) at …/Langertha/Raider/Hall.pm line N.
+     5.44.0/openbsd(2)
+  2x t/122_context_settings.t :: command failed: Cannot find 'raider' binary (set RAIDER_HALL_RAIDER_BIN or put it in $PATH) at …/Langertha/Raider/Hall.pm line N.
+     5.44.0/dragonfly, 5.44.0/netbsd
+  1x t/151_permissions.t :: command failed: Cannot find 'raider' binary (set RAIDER_HALL_RAIDER_BIN or put it in $PATH) at …/Langertha/Raider/Hall.pm line N.
+     5.44.0/darwinish
+
+Coordinator's reading: "Cannot find 'raider' binary" in t/200, t/201, t/122, t/151: the tests need the dist's own script (blib/script or bin) without PATH. 'experimental::builtin' unknown on 5.24 in Skilletor/JSON.pm: where does that module come from, and what is the real floor?
+
+Commits on main since 0.504 that touch a failing test file (may already cover a cause; confirm against the reports):
+t/201_remote_session.t
+  f01a5da Tests start the raider of this distribution, also in the dzil build; run CI containers with --init
+t/261_context_commands.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/126_context_facade.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/131_reload_context.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/132_file_skills.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/133_nested_skills_paths.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/160_context_agents.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/167_reload_agents.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/250_mcp_config_sources.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/53_repl_shell_commands.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/265_builtin_commands.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/45_hall_cli_more.t
+  993b06a Hall install: detect the container in one overridable function, the tests say where they run
+t/122_context_settings.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/196_application_bash.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+t/59_hall_queues.t
+  5c89693 Clean up prereqs, unused imports and duplicated helpers (k186-k189, k191)
+
+Done: every cause either fixed here (test red before, green after) or shown to be fixed on main already (name the commit) or a genuine platform limit (skip with reason, only there). Full suite green.
+
+2026-12-04 10:03 WIP ct-1204: DragonFly (t/196, t/52 bash-cancel, t/53_repl_interrupt_tools): lib bug in CLI::Runner::child_pids -- took -d /proc/$$ for a Linux /proc, DragonFly procfs has no stat -> no children found, cancel hangs. Fix: use /proc only when /proc/$$/stat reads, else ps. Regression subtest in t/196 (Path::Tiny slurp mocked for /proc/N/stat) red on old lib, green now. t/59: test helper _own_child same assumption -> guard on /proc/$$/stat. OpenBSD/macOS t/202: HallScenario _in_root opendir /proc dies -> empty without /proc/PID/cwd, expect_quiet skips there. OpenBSD test fixes done: grep -oE in hook scenarios 160/161, t/20 fake perl as perl script (no printf on that PATH), head -c -> dd in t/236/t/302; t/302 expects realpath (darwinish). Not committed yet.
+
+2026-12-04 10:19 WIP ct-1204: lib fixes with regression tests (red on main's lib, green now): (1) Context::Settings: a settings path that is no plain file is 'unreadable: not a file' before any read (NetBSD/DragonFly read a directory as junk -> 'invalid JSON'); t/122 mocks slurp_raw. (2) CLI::REPL !CMD/?CMD: SIGINT now caught (flag) instead of ignored; a shell that ends with exit 130 after Ctrl-C (OpenBSD sh) counts as interrupted; plain 'exit 130' stays an exit status; t/53_repl_shell_commands uses a sh130 wrapper. (3) Permissions::Rule: an absolute //pattern is also read against the real path of its literal leading dirs (as root/home already are) -- decision note: ADR 0021 says allow needs written AND real path, so no //rule could ever allow a call through a symlinked dir (macOS /var,/tmp,/etc: suggest_rule's 'always allow' kept asking, t/151 darwinish); it also closes a deny bypass via the real path. Links below the named dir still count as outside. t/150 new subtest. (4) CLI::Commands /memory: composes Role::RealPath instead of its own _real (non-existing file was not resolved through a symlinked home, t/265 darwinish) -- touches the duplicated-helpers theme of k189/k193 (Commands::_real removed). Test-only: t/45 and t/302 expect realpath; t/261 renames u-FALSE (case-insensitive FS). Reproduced darwinish locally with TMPDIR inside a symlinked dir.
+
+2026-12-04 10:25 WIP ct-1204: NetBSD t/256 test 11 (scenario 210 'Appears after bump' missing) = the k179 flake, a race in the test server: bump sent notifications/tools/list_changed AFTER the tools/call answer, so whether the client had read it by the next prompt was timing. Proven: 1s delay before the old after-answer notification -> deterministically red with the NetBSD error; notification sent from inside bump before the answer (+ same delay) -> green. Fix (test-only): t/lib/mcp-test-server.pl announces before answering. All users of the server green (t/254 256 257 259 281 283 47 50).
+
+2026-12-04 10:54 WIP ct-1204: 5.24 reports (6 of 21) have three causes, none in Raider's own code (perlver: syntax minimum v5.13.7): (a) Skilletor, a hard requirement, does not compile below 5.36: 0.001's Skilletor/JSON.pm says no warnings 'experimental::builtin' (unknown category before 5.36) though its META says 5.020; 0.008000 declares 5.040; 0.009000 is the retired stub (k192 -- this cause touches k192). (b) Langertha core Role/HTTP.pm:169 'scalar %args > 0' warns before 5.26 (bucket ratio '4/8'), which fails t/51, t/52 ('no Perl error on stderr') and t/69. (c) the quantifier of scenario 211: x{100000} in 0.504, (?:x{50000}){2} on main since c23c30a, still over the 32766 limit before 5.30. Decision (k186 set 5.024 from syntax alone): the real floor is 5.036, set by the dependency; to be proven by a perl:5.36 container run of the suite with Skilletor 0.001 and Skilletor 0.001 failing to load on perl:5.34. With that floor (b) and (c) need no change. If k192 pins Skilletor 0.008000 the floor becomes 5.040.
+
+2026-12-04 11:27 WIP ct-1204: C1 (t/201+t/202 'Cannot find raider binary', 21 of 21 reports) is fixed on main by f01a5da (dev_raider; not in 0.504). Verified in a DZIL_DOCKER_API_SKIP=1 dzil build: perl Makefile.PL && make && make test with ~/perl5/bin off PATH: t/201 3/3 and t/202 18/18 green; 0.504's t/201 in the same build fails as in the reports ('ACP connection closed during session/prompt'). Red proofs: new subtests in t/196, t/122, t/53_repl_shell_commands, t/265 fail against main's lib (behavior, not Can't locate); t/150 shown earlier. Floor proof so far: perlver on lib/bin/t = v5.13.7; Skilletor 0.001 on perl:5.34 fails at Skilletor/JSON.pm line 85 as in the 5.24 reports; perl:5.36 full suite with Skilletor 0.001 running. CI matrix is already 5.36/5.38/5.40.
+
+2026-12-04 12:16 WIP ct-1204: floor proven. perl:5.36 container (docker run --rm -u 1000, deps from CPAN, Skilletor 0.001 pinned first, Langertha 0.505): prove -lr t/ Files=235, Tests=2061, All tests successful (only live tests skipped; t/168 passes against 0.001, so the 0.001 pin holds). perl:5.34: Skilletor 0.001 dies at Skilletor/JSON.pm line 85, the 5.24 report's error. cpanfile: requires 'perl', '5.036' (comment: Skilletor does not compile on an older perl); the unreleased [Distribution] entry now says 5.36. With that floor the 5.24 causes (b) core scalar %args warning and (c) the scenario-211 quantifier need no change here: both are fine from 5.30 on.
+
+2026-12-04 12:27 Commits on branch ct-1204 (base main 840a18e, cut by raider-release-manager): 07a0074 perl floor 5.036 (5.24: Skilletor; also covers core warning <5.26 and quantifier <5.30) | 471006b DragonFly procfs: Runner child_pids via ps + test helper | fef8bc9 OpenBSD sh exit 130 after Ctrl-C in !CMD/?CMD | a742214 /memory real path via Role::RealPath (darwinish) | 946e729 absolute path rules also by real path (darwinish t/151/t/150) | 320f4d4 settings path that is no file (NetBSD/DragonFly t/122) | 8f59c8b HallScenario: expect_quiet skips without /proc/PID/cwd (platform skip: OpenBSD, macOS, DragonFly) | 9e73250 OpenBSD shell tools in tests (grep -E, dd, perl fake) | b7c4d61 realpath expectations (darwinish t/45, t/302) | ff1330f case-insensitive FS (t/261) | 136e9dc MCP test server list_changed race (NetBSD t/256 = k179 flake). C1 (t/201+t/202, all 21 reports): fixed on main by f01a5da. Full suite offline: local 235 files green (190 + 45/454 tests, only live tests skipped); perl:5.36 container 235 files / 2061 tests green.
+
+2026-12-04 12:27 Also found (not fixed, outside k194): (1) Langertha core Role/HTTP.pm:169 'scalar %args > 0' warns before perl 5.26 (bucket ratio '4/8') -- core board. (2) Skilletor 0.001's META says perl 5.020, but Skilletor/JSON.pm's no warnings 'experimental::builtin' needs 5.36 -- skilletor board. (3) k192 decides the Skilletor pin; pinned to 0.008000 the floor becomes 5.040. (4) Test::Raider::StubEngine::alive counts a pid without /proc/PID/stat as gone, so on DragonFly the 'subprocess is gone' checks of t/52_cli_interrupt_tools and t/53_repl_interrupt_tools pass vacuously (their skip_all tests -d /proc/$$). (5) ADR 0017 line 309 names only Context::Layout/Memory as composers of Role::RealPath; CLI::Commands composes it now. (6) The Rule change (absolute patterns also by the real path of their literal leading dirs) may deserve an ADR 0021 addendum. (7) t/150 '../ out of the root still lands on it' climbs eight '..' and fails when the root is deeper (a deep TMPDIR). (8) CLI::Commands' private _real removed here touches the duplicated-helpers theme of k189/k193.
