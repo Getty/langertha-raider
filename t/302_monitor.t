@@ -110,7 +110,7 @@ subtest 'stopped from outside' => sub {
 };
 
 subtest 'a long line and a long batch are cut' => sub {
-  my ( undef, undef, $notes ) = watch( q{head -c 300 /dev/zero | tr '\0' x; echo},
+  my ( undef, undef, $notes ) = watch( q{dd if=/dev/zero bs=300 count=1 2>/dev/null | tr '\0' x; echo},
     args => { line_limit => 50 } );
   like( event_of( $notes->[0] ), qr/\Ax{50} \.\.\. \[line truncated\]\z/, 'the line is cut' );
   ( undef, undef, $notes ) = watch( q{for i in 1 2 3 4 5 6; do echo 0123456789; done},

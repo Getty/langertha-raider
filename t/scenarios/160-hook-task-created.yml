@@ -7,7 +7,7 @@ files:
   hooks/task-created: |
     #!/bin/sh
     input=$(cat)
-    printf '%s\n' "$input" | grep -o '"hook_event_name":"[^"]*"\|"task_id":"[^"]*"\|"task_subject":"[^"]*"\|"task_description":"[^"]*"' | sort >> {{ROOT}}/created.log
+    printf '%s\n' "$input" | grep -oE '"hook_event_name":"[^"]*"|"task_id":"[^"]*"|"task_subject":"[^"]*"|"task_description":"[^"]*"' | sort >> {{ROOT}}/created.log
     case "$input" in *'"task_subject":"Do stuff"'*) echo "name the task after its outcome" >&2; exit 2;; esac
     exit 0
 executable: [ hooks/task-created ]

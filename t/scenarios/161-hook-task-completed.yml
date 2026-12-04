@@ -7,7 +7,7 @@ files:
   hooks/task-completed: |
     #!/bin/sh
     input=$(cat)
-    printf '%s\n' "$input" | grep -o '"hook_event_name":"[^"]*"\|"task_id":"[^"]*"\|"task_subject":"[^"]*"' | sort >> {{ROOT}}/completed.log
+    printf '%s\n' "$input" | grep -oE '"hook_event_name":"[^"]*"|"task_id":"[^"]*"|"task_subject":"[^"]*"' | sort >> {{ROOT}}/completed.log
     [ -f {{ROOT}}/green ] || { echo "the tests are not green yet" >&2; exit 2; }
     exit 0
 executable: [ hooks/task-completed ]

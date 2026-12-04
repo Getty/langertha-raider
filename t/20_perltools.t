@@ -168,11 +168,11 @@ subtest packed_binary_marker_is_the_path_perls_version => sub {
   my $bin = path($dir)->child('marker-bin');
   $bin->mkpath;
   my $path_perl = $bin->child('perl');
-  $path_perl->spew_utf8(<<'SH');
-#!/bin/sh
-[ "$1" = "-e" ] && [ "$2" = 'print $]' ] && { printf '5.030003'; exit 0; }
-exit 1
-SH
+  # A perl script, not sh: PATH below has no printf, and not every sh has it built in.
+  $path_perl->spew_utf8("#!$^X\n".<<'PERL');
+exit 1 unless "@ARGV" eq '-e print $]';
+print '5.030003';
+PERL
   chmod 0755, $path_perl;
   local $INC{'PAR.pm'} = __FILE__;
   local $ENV{PAR_PROGNAME} = path($dir)->child('raider')->stringify;

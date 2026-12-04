@@ -138,7 +138,7 @@ subtest 'a failing pdftotext is reported with its own message' => sub {
 
 subtest 'too much text for one read is refused' => sub {
   local $ENV{FAKE_PAGES} = 5;
-  $bin->child('pdftotext')->spew("#!/bin/sh\nhead -c 120000 /dev/zero | tr '\\0' 'x'\n");
+  $bin->child('pdftotext')->spew("#!/bin/sh\ndd if=/dev/zero bs=1000 count=120 2>/dev/null | tr '\\0' 'x'\n");
   chmod 0755, "$bin/pdftotext";
   my ( $text, $err ) = with_path { read_file( { path => 'doc.pdf', pages => '1' } ) };
   is $err, 1, 'an error';
