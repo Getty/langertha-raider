@@ -137,6 +137,11 @@ sub _load {
     data   => undef,
   );
   return \%entry unless $entry{exists};
+  # Not read at all: some systems read a directory like a file.
+  unless (-f $file) {
+    $entry{error} = 'unreadable: not a file';
+    return \%entry;
+  }
   my $raw = eval { $file->slurp_raw };
   unless (defined $raw) {
     $entry{error} = 'unreadable: '.$self->_one_line($@ || 'not a file');

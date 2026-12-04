@@ -38,6 +38,11 @@ Revision history for Langertha-Raider
       rule written with the link also catches a call that names the real
       path. A link below the named directory still leads outside of it.
 
+  [Claude Code layout and skills]
+    - A settings path that is not a plain file, such as a directory, is
+      reported as unreadable without being read: some systems read a
+      directory like a file, which was reported as invalid JSON.
+
 0.504    2026-10-27 15:45:56Z
 
   [Before you upgrade]

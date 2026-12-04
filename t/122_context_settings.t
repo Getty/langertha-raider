@@ -182,6 +182,21 @@ subtest 'broken files are reported, never fatal' => sub {
   like($f->{error}, qr/\Aunreadable: /, 'unreadable reported');
 };
 
+# NetBSD and DragonFly read a directory like a file: what comes back are its
+# raw entries, never settings.
+subtest 'a directory that reads is still not a settings file' => sub {
+  my $slurp_raw = Path::Tiny->can('slurp_raw');
+  my $mock = mock 'Path::Tiny' => ( override => [ slurp_raw => sub {
+    return "\x17\xfd\x04\x00" if -d $_[0];
+    goto &$slurp_raw;
+  } ] );
+  my $r = project();
+  $r->child('.claude/settings.json')->mkpath;
+  my $f = settings($r)->files->[1];
+  is($f->{error}, 'unreadable: not a file', 'unreadable, not invalid JSON');
+  is($f->{data}, undef, 'nothing read');
+};
+
 subtest 'CLAUDE_CONFIG_DIR outside the home: absolute label' => sub {
   my $cfg = path(tempdir(CLEANUP => 1));
   spew_json($cfg->child('settings.json'), { env => { FROM_CFG => '1' } });
