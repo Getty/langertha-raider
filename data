@@ -1,0 +1,18 @@
+---
+class: standard
+created: 2026-12-04T13:27:34Z
+id: 196
+priority: medium
+status: backlog
+tags:
+- docs
+title: ADR 0017 and 0021 do not describe the real-path changes
+updated: 2026-12-04T13:27:34Z
+---
+
+Two code changes from the CPAN Testers fixes for 0.504 are not reflected in the ADRs:
+
+- ADR 0017 (around line 309) names only Context::Layout and Context::Memory as composers of Role::RealPath. CLI::Commands composes it now too (/memory resolves a file through a symlinked home), and its private _real helper is gone.
+- ADR 0021 says an allow rule needs both the written and the real path. Permissions::Rule now also reads an absolute //pattern against the real path of its literal leading directories, the way root and home already were (macOS /var, /tmp, /etc are symlinks, so "always allow" kept asking there). Links below the named directory still count as outside.
+
+Done: both ADRs describe the current behaviour (addendum or amended section, whichever the ADR convention asks for).
