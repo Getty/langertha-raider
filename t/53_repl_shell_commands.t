@@ -217,4 +217,38 @@ subtest 'Ctrl-C during a ?CMD ends the command and sends nothing' => sub {
   is($calls, 'after', 'only the next line went to the model');
 };
 
+# OpenBSD's sh does not die of the Ctrl-C, it ends with exit status 130
+# (128 + SIGINT): a shell that does the same, on any system.
+my $sh130 = path(tempdir(CLEANUP => 1))->child('sh130');
+$sh130->spew("#!/bin/sh\ntrap 'exit 130' INT\n/bin/sh -c \"\$2\"\n");
+chmod 0755, "$sh130";
+
+subtest 'Ctrl-C during a !CMD, the shell exits 130: still interrupted' => sub {
+  local $ENV{SHELL} = "$sh130";
+  my ( $started, $status, $text, $calls, $fd1 ) = ctrl_c('!');
+  ok($started, 'the command ran');
+  is($status, 0, 'the REPL ended with its input');
+  like($text, qr/^interrupted \(SIGINT\)$/m, 'the interruption is reported');
+  unlike($text, qr/^exit status/m, 'not as an exit status');
+  unlike($fd1, qr/not reached/, 'the command ended');
+  is($calls, 'after', 'the next line went to the model');
+};
+
+subtest 'Ctrl-C during a ?CMD, the shell exits 130: nothing sent' => sub {
+  local $ENV{SHELL} = "$sh130";
+  my ( $started, $status, $text, $calls ) = ctrl_c('?');
+  ok($started, 'the command ran');
+  is($status, 0, 'the REPL ended with its input');
+  like($text, qr/^command interrupted \(SIGINT\), nothing sent to the model$/m, 'said so');
+  is($calls, 'after', 'only the next line went to the model');
+};
+
+subtest 'exit status 130 without a Ctrl-C is an exit status' => sub {
+  my ( $app, $text ) = repl("!exit 130\n?exit 130\n");
+  is([ $text =~ /^exit status 130$/mg ], [ ('exit status 130') x 2 ], 'reported as such, twice');
+  unlike($text, qr/interrupted/, 'no interruption');
+  is(scalar @{ $app->calls }, 1, 'the ?CMD went to the model');
+  like($app->calls->[0], qr/^Result: exit status 130$/m, 'with its exit status');
+};
+
 done_testing;

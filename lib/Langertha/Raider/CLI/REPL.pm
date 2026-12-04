@@ -788,7 +788,9 @@ The REPL's C<!CMD>: runs the command with C<$SHELL -c> (C</bin/sh>
 without C<SHELL>) in the app's root, on the terminal raider runs on, so
 C<less> or C<vim> work. A non-zero exit status is printed, as C<exit
 status N>, a command ended by a signal as C<interrupted (SIGINT)> or
-C<killed by SIGTERM>. Nothing goes to the model or into the session
+C<killed by SIGTERM>; a shell that ends on Ctrl-C with exit status 130
+(128 + C<SIGINT>, as OpenBSD's F<sh> does) counts as interrupted too.
+Nothing goes to the model or into the session
 journal. Returns the wait status, or undef when the command could not be
 started.
 
@@ -797,11 +799,12 @@ started.
 sub run_shell {
   my ( $self, $command ) = @_;
   # Ctrl-C reaches the command and raider alike; it is for the command.
-  local $SIG{INT}  = 'IGNORE';
+  my $ctrl_c;
+  local $SIG{INT}  = sub { $ctrl_c = 1 };
   local $SIG{QUIT} = 'IGNORE';
   my $pid = $self->_spawn_shell($command) // return;
   waitpid $pid, 0;
-  my $status = $?;
+  my $status = $self->_shell_wait_status($?, $ctrl_c);
   $self->output->say_meta($self->_shell_status_text($status)) if $status;
   return $status;
 }
@@ -824,9 +827,9 @@ returns, false when nothing was sent.
 sub run_shell_prompt {
   my ( $self, $command ) = @_;
   my $out = $self->output;
-  my ( $text, $status ) = ( '' );
+  my ( $text, $status, $ctrl_c ) = ( '' );
   {
-    local $SIG{INT}  = 'IGNORE';
+    local $SIG{INT}  = sub { $ctrl_c = 1 };
     local $SIG{QUIT} = 'IGNORE';
     my ( $r, $w );
     unless (pipe $r, $w) {
@@ -858,7 +861,7 @@ sub run_shell_prompt {
     }
     $out->emit("\n") if length $text && $text !~ /\n\z/;
     waitpid $pid, 0;
-    $status = $?;
+    $status = $self->_shell_wait_status($?, $ctrl_c);
   }
   if ($self->_signal_name($status & 127) eq 'INT') {
     $out->say_meta('command interrupted (SIGINT), nothing sent to the model');
@@ -948,6 +951,14 @@ sub _decode_output {
     $text .= "\x{FFFD}";
   }
   return $text;
+}
+
+# The wait status of a !CMD or ?CMD: a shell that Ctrl-C reached and that
+# ends with exit status 128 + SIGINT instead of dying of it (OpenBSD's sh)
+# counts as ended by SIGINT.
+sub _shell_wait_status {
+  my ( $self, $status, $ctrl_c ) = @_;
+  return $ctrl_c && $status == ( 128 + POSIX::SIGINT() ) << 8 ? POSIX::SIGINT() : $status;
 }
 
 # A wait status for the user: "exit status N", "interrupted (SIGINT)",

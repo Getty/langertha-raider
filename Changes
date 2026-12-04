@@ -21,6 +21,11 @@ Revision history for Langertha-Raider
       /proc has no stat file per process (DragonFly's procfs): the children
       are then found with ps, as on a system without /proc.
 
+    - !CMD and ?CMD: a shell that ends with exit status 130 after Ctrl-C
+      instead of dying of the signal (OpenBSD's sh) counts as interrupted,
+      like one killed by SIGINT. An `exit 130` without Ctrl-C stays an exit
+      status.
+
 0.504    2026-10-27 15:45:56Z
 
   [Before you upgrade]
