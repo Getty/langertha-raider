@@ -1,0 +1,17 @@
+---
+class: standard
+created: 2026-12-01T04:16:08Z
+id: 192
+priority: medium
+status: backlog
+tags:
+- cpanfile
+- bug
+title: 'Skilletor on CPAN is a retired stub (0.009000): SkillResolver::Skilletor and
+  t/168 break on a fresh install'
+updated: 2026-12-04T20:36:40Z
+---
+
+Found in the Fable review of the cleanup branch. cpanfile requires Skilletor 0.001 and SkillResolver/Skilletor.pm:104 calls skilletor_class->new. The published Skilletor 0.009000 (2026-11-25) calls itself retired in its POD and ships empty stubs. Against a stub t/168_skill_resolver_skilletor.t fails 9 of 10, so a fresh install fails in the test phase; with --notest the skilletor resolver resolves nothing, because the eval in _lookup only returns the error as a reason. Locally only the 0.008000 build directory has the real API. Decide: replace the dependency, pin differently, or change the design. Also: t/53_repl_shell_commands.t:188 calls POSIX::_exit without use POSIX (same class of accident as the JSON::PP use in t/196, fixed there).
+
+2026-12-04 20:36 The install break itself is fixed by k198 (1ddbc3d): Skilletor is a recommends now, and the resolver reports a missing library as the reason. What stays open here is the design question: should Raider resolve skills through the skilletor command instead of the retired library? Also still open: t/53 POSIX::_exit without use POSIX.
