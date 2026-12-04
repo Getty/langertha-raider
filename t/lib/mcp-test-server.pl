@@ -78,7 +78,6 @@ my %tools = (
   },
 );
 
-my $notify;
 if ($mode eq 'rich') {
   $tools{big} = {
     description => 'Returns N characters of text',
@@ -100,7 +99,9 @@ if ($mode eq 'rich') {
         inputSchema => { type => 'object', properties => {} },
         run => sub { return { content => [ { type => 'text', text => 'new tool' } ] } },
       };
-      $notify = 'notifications/tools/list_changed';
+      # Announced as it happens, before the answer: sent after it, whether the
+      # client has read it by its next prompt is a matter of timing.
+      reply({ jsonrpc => '2.0', method => 'notifications/tools/list_changed' });
       return { content => [ { type => 'text', text => 'bumped' } ] };
     },
   };
@@ -210,6 +211,5 @@ while (defined( my $line = <STDIN> )) {
   else {
     reply({ jsonrpc => '2.0', id => $id, error => { code => -32601, message => "Method '$method' not found" } });
   }
-  if (defined $notify) { reply({ jsonrpc => '2.0', method => $notify }); undef $notify }
 }
 exit 0;
