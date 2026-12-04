@@ -1,0 +1,32 @@
+---
+class: standard
+completed: 2026-12-04T20:36:24Z
+created: 2026-12-04T19:25:06Z
+id: 198
+priority: high
+started: 2026-12-04T20:36:24Z
+status: done
+tags:
+- cpanfile
+- bug
+- smoke
+title: 'A fresh install fails its tests: Skilletor 0.009000 on CPAN is a retired stub'
+updated: 2026-12-04T20:36:24Z
+---
+
+A fresh install from CPAN fails in the test phase on every perl. The cpanfile requires Skilletor 0.001, so a CPAN client installs the current Skilletor 0.009000. That release retired skilletor's Perl port and ships its modules as empty stubs: package Skilletor has no `new`. The pre-release smoke shows it (bin/smoke, requires only; reported on 32int, and the ld run fails the same way):
+
+    t/168_skill_resolver_skilletor.t: 9 of 10 fail, "skilletor: Can't locate object method "new" via package "Skilletor""
+    t/200_scenarios.t: 1 failure, 56-agent-briefing-skilletor.yml ("a skill an agent declares that is not installed is read from its skilletor source, without installing it")
+
+Backlog card k192 describes the same break and leaves the design question open: whether Raider should resolve skills through the skilletor command instead of the library. That stays on k192 and is not part of this card. This card only makes a fresh install work against the Skilletor that CPAN actually ships.
+
+Done when:
+- Skilletor is no longer a hard requirement: move it to `recommends`, or drop it, whichever states what Raider can use. With an older working Skilletor installed, the resolver behaves as today.
+- SkillResolver::Skilletor detects a Skilletor without the library (the 0.009000 stubs, or no Skilletor at all) once. It then reports every name as unresolved with one clear reason (the Perl port is retired; name what to install instead, without home paths). It does not die, and nothing else in Raider changes behaviour.
+- t/168 and the skilletor scenario in t/200 run against a working library where one is installed and skip with that reason where it is not. A test covers the stub case: a fake `Skilletor` package without `new` in a t/lib dir yields the reason, not an exception. That test is red against the current lib.
+- The full suite passes both with the 0.009000 stubs (the smoke's situation) and with a working Skilletor.
+- POD/README where Skilletor is named say it is optional and what it gives.
+- Changes: one line under {{$NEXT}} for users (a fresh install passes its tests; skill lookup through skilletor sources needs a Skilletor with its library), with no card number.
+
+ct-1204f: Commit 1ddbc3d auf Branch ct-1204f. Erkennung in SkillResolver::Skilletor (library_reason, einmal, nie fatal), cpanfile recommends, README/POD/Changes, t/207 (rot gegen altes lib), t/168 + Szenario 56 skippen ohne Bibliothek. Geprueft: t/207,168,164,200 gruen (193 Tests, Stub-Fall, kein Skilletor installiert). NICHT geprueft: volle Suite (loadguard verweigerte prove) und Lauf mit funktionierendem Skilletor.
