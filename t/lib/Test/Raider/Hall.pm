@@ -225,7 +225,7 @@ sub reap_halls {
 sub _own_child {
   my ( $pid ) = @_;
   return 0 unless $pid && $pid > 0 && kill 0, $pid;
-  return 1 unless -d '/proc/'.$$;
+  return 1 unless -r '/proc/'.$$.'/stat';
   my $stat = path( '/proc', $pid, 'stat' );
   return 0 unless -r $stat;
   my ($ppid) = $stat->slurp =~ /\)\s+\S+\s+(\d+)/;

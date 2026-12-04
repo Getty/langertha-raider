@@ -121,4 +121,25 @@ subtest 'a cancelled turn stops the tool children, not the background shells' =>
   ok( !alive($shell), 'until it is stopped' );
 };
 
+# A BSD procfs (DragonFly) has the /proc/PID directories, but no Linux stat
+# file in them to read the parent from: there the children come from ps.
+subtest 'a /proc without stat files: the cancelled turn still stops the tool children' => sub {
+  my $slurp = Path::Tiny->can('slurp');
+  my $mock = mock 'Path::Tiny' => ( override => [ slurp => sub {
+    die 'Error open (<) on \''.$_[0].'\': No such file or directory'."\n" if "$_[0]" =~ m{\A/proc/\d+/stat\z};
+    goto &$slurp;
+  } ] );
+  push @dirs, Path::Tiny->tempdir;
+  my $app = T196::App->new( root => "$dirs[-1]", engine => 'openai', api_key => 'test', trace => 0 );
+  my $child = fork // die 'fork: '.$!;
+  unless ($child) { open STDOUT, '>', '/dev/null'; open STDERR, '>', '/dev/null'; { exec 'sleep', '300' } POSIX::_exit(127) }
+  open my $fh, '>', \my $buf or die $!;
+  my $runner = Langertha::Raider::CLI::Runner->new( app => $app, output => Langertha::Raider::CLI::Output->new( out => $fh, color => 0 ) );
+  $runner->_current({ t0 => time });
+  ok( $runner->cancel_run, 'cancelled' );
+  my $stopped = !kill( 0 => $child );
+  ok( $stopped, 'the tool child is stopped (and reaped by the runner)' );
+  unless ($stopped) { kill KILL => $child; waitpid $child, 0 }
+};
+
 done_testing;

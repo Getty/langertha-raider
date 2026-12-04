@@ -389,14 +389,15 @@ sub terminate_children {
 =method child_pids
 
 The process IDs of this process's children, from F</proc>, or from C<ps>
-where there is none.
+where there is none with a F<stat> per process (a BSD procfs has the
+directories only).
 
 =cut
 
 sub child_pids {
   my ( $self ) = @_;
   my @children;
-  if (-d '/proc/'.$$) {
+  if (eval { path('/proc', $$, 'stat')->slurp; 1 }) {
     for my $dir (path('/proc')->children(qr/\A\d+\z/)) {
       # "pid (comm) state ppid ...": comm may hold spaces and parens.
       my $stat = eval { $dir->child('stat')->slurp } // next;
