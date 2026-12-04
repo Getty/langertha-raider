@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-04T13:27:29Z
+id: 195
+priority: medium
+status: backlog
+tags:
+- test
+- portability
+title: StubEngine alive counts a pid without /proc/PID/stat as gone
+updated: 2026-12-04T13:27:29Z
+---
+
+Test::Raider::StubEngine::alive treats a pid whose /proc/PID/stat cannot be read as gone. On DragonFly (procfs without stat) the "subprocess is gone" checks of t/52_cli_interrupt_tools and t/53_repl_interrupt_tools therefore pass vacuously; their skip_all tests -d /proc/$$, which is true there. Found while fixing the CPAN Testers reports of 0.504.
+
+Done: alive answers from kill 0 (or ps) where /proc/PID/stat does not exist, so the checks prove something on DragonFly too; the skip condition and the helper agree on what "has a usable /proc" means. A test shows that a live pid is reported alive when /proc/PID/stat is unreadable.
