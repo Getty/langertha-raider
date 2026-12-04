@@ -19,7 +19,8 @@ use Path::Tiny;
 B<Internal module.> Its interface may change without notice.
 
 C<_real> for the readers that compare paths behind symlinks
-(L<Langertha::Raider::Context::Layout>, L<Langertha::Raider::Context::Memory>).
+(L<Langertha::Raider::Context::Layout>, L<Langertha::Raider::Context::Memory>,
+L<Langertha::Raider::CLI::Commands>).
 
 =cut
 

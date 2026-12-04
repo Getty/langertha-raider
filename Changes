@@ -26,6 +26,10 @@ Revision history for Langertha-Raider
       like one killed by SIGINT. An `exit 130` without Ctrl-C stays an exit
       status.
 
+    - /memory names the real path of a memory file that does not exist yet
+      also when the home is reached through a symbolic link, as the context
+      does.
+
 0.504    2026-10-27 15:45:56Z
 
   [Before you upgrade]

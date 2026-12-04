@@ -210,6 +210,19 @@ subtest '/memory lists, /memory N edits and reloads' => sub {
   is(scalar @{ $cmds->edits }, 1, 'no editor started');
 };
 
+# macOS has the temporary directories behind a symbolic link (/var): a file
+# that is not there yet is named by its real path too, as one that is.
+subtest '/memory: a home behind a symbolic link' => sub {
+  my $real = path(tempdir( CLEANUP => 1 ))->realpath;
+  my $link = path(tempdir( CLEANUP => 1 ))->realpath->child('home');
+  symlink "$real", "$link" or die "symlink: $!";
+  local $ENV{HOME} = "$link";
+  my ( $cmds, $read ) = commands_for(app_for(claude_project()));
+  $cmds->cmd_memory('');
+  like($read->(), qr{^  2\. ~/\.claude/CLAUDE\.md \(not there\)  \Q$real\E/\.claude/CLAUDE\.md$}m,
+    'the file not there: its real path');
+};
+
 subtest '/memory in the native layout' => sub {
   my $p = project();
   put($p, '.raider/config.yml', "engine: openai\n");

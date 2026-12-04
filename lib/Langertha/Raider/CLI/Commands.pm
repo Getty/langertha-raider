@@ -8,6 +8,7 @@ use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::CLI::PromptBuilder;
 use Langertha::Raider::Skill;
+with 'Langertha::Raider::Role::RealPath';
 
 =head1 SYNOPSIS
 
@@ -817,7 +818,7 @@ sub memory_files {
   my ( @files, %seen );
   my $add = sub {
     my ( $label, $file, $loaded ) = @_;
-    my $key = $self->_real($file);
+    my $key = $self->_real($file)->stringify;
     return if $seen{$key}++;
     push @files, { label => $label, file => $key, loaded => $loaded ? 1 : 0, exists => -f $key ? 1 : 0 };
   };
@@ -832,12 +833,6 @@ sub memory_files {
   }
   $add->($native->label, $native->file) unless $app->claude_persona_off;
   return @files;
-}
-
-sub _real {
-  my ( $self, $file ) = @_;
-  my $p = path($file);
-  return ( -e $p ? eval { $p->realpath->stringify } : undef ) // $p->absolute->stringify;
 }
 
 sub editor {

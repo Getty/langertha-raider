@@ -27,7 +27,7 @@ Raider is the Perl-native agent runtime: one kernel, two profiles (ADR 0002) —
 | The engine | `Langertha::Raider` (`main_module`), `::Result`, `Langertha::Raid*`, `::EngineResolver`, `::Provider::*` |
 | The kernel | `::Application` — context, permissions, tools, hooks, subagents |
 | Context | `::Context`, `::Context::{Layout,Memory,Settings,Plugins,Skills,Agents,Frontmatter}` |
-| Shared roles | `::Role::HomeDir` (the `home` default — composed by `::Context`, `::Context::{Layout,Memory}` and `::MCP::Config`), `::Role::RealPath` (`_real` — composed by `::Context::{Layout,Memory}`) |
+| Shared roles | `::Role::HomeDir` (the `home` default — composed by `::Context`, `::Context::{Layout,Memory}` and `::MCP::Config`), `::Role::RealPath` (`_real` — composed by `::Context::{Layout,Memory}` and `::CLI::Commands`) |
 | Surfaces | `::CLI` + `::CLI::*`, `::Hall` + `::Hall::*`, `::ACP::Client`, `::ACP::CLI` |
 | Tools | `::FileTools`, `::WebTools`, `::PerlTools`, `::BashTools`, `::SearchTools`, `::TodoTools`, `::AskTools`, `::PlanTools`, `::SkillTools`, `::AgentTools`, `::CronTools`, `::HallTools`, `::WorktreeTools` |
 | MCP | `::MCP`, `::MCP::{Config,HTTP,Server,Stdio,Resources,View}` |
