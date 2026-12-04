@@ -134,8 +134,9 @@ subtest 'a subagent that has ended hears nothing' => sub {
 };
 
 subtest 'the working directory, and no standard input' => sub {
-  my ( undef, undef, $notes ) = watch( q{pwd; cat; echo eof-seen}, args => { working_directory => ''.$dir->realpath } );
-  like( event_of( $notes->[0] ), qr/\A\Q$dir\E\neof-seen\z/, 'runs where it is told, with stdin from /dev/null' );
+  my $real = $dir->realpath;
+  my ( undef, undef, $notes ) = watch( q{pwd; cat; echo eof-seen}, args => { working_directory => "$real" } );
+  like( event_of( $notes->[0] ), qr/\A\Q$real\E\neof-seen\z/, 'runs where it is told, with stdin from /dev/null' );
 };
 
 subtest 'a command that cannot start in its directory ends failed' => sub {

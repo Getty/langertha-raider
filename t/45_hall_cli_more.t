@@ -208,7 +208,8 @@ subtest 'install --stdout: native unit content' => sub {
   my ( $rv, $out, $died ) = run_hall_cli_in( $tmp, undef,
     'install', '--host', '--stdout', '--acp-port', '4711', '--acp-host', '0.0.0.0' );
   is( $died, undef, 'lives' );
-  like( $out, qr/^WorkingDirectory=\Q$tmp\E$/m, 'unit runs in the hall dir' );
+  my $real = path($tmp)->realpath;    # the hall dir is the cwd, the real path
+  like( $out, qr/^WorkingDirectory=\Q$real\E$/m, 'unit runs in the hall dir' );
   like( $out, qr/^ExecStart=.*hall start.*--acp-port 4711.*--acp-host 0\.0\.0\.0/m, 'acp options passed through' );
   unlike( $out, qr/docker/i, 'not a docker unit' );
 };
@@ -219,7 +220,8 @@ subtest 'install --docker --stdout: docker unit content' => sub {
     'install', '--docker', '--stdout', '--image', 'myimg:tag', '--name', 'myhall', '--acp-port', '4711' );
   is( $died, undef, 'lives' );
   like( $out, qr/docker run --rm --name myhall/, 'docker run invocation' );
-  like( $out, qr{-v \Q$tmp\E:/work}, 'bind-mounts the hall dir' );
+  my $real = path($tmp)->realpath;
+  like( $out, qr{-v \Q$real\E:/work}, 'bind-mounts the hall dir' );
   like( $out, qr/-p 4711:4711/, 'publishes the acp port out of the container' );
   like( $out, qr/myimg:tag hall start --acp-port 4711 --acp-host 0\.0\.0\.0/,
     'binds to 0.0.0.0 by default so the published port is reachable' );
