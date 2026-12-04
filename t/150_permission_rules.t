@@ -180,6 +180,29 @@ subtest 'path rules: Read and Edit' => sub {
     '../ out of the root still lands on it';
 };
 
+# macOS has /tmp, /var and /etc as symbolic links: an absolute pattern names
+# its directories as written and by their real path, as the root and the home.
+subtest 'path rules: an absolute pattern through a symbolic link' => sub {
+  my $real = $tmp->child('real');
+  $real->child('docs')->mkpath;
+  $real = $real->realpath;    # the temporary directory may be below a link itself
+  my $link = $tmp->child('link');
+  symlink "$real", "$link" or die "symlink: $!";
+  symlink $root->child('secrets')->stringify, $real->child('docs/out')->stringify or die "symlink: $!";
+  my $via_link = tc( write_file => { path => $link->child('docs/x.md')->stringify } );
+  my $via_real = tc( write_file => { path => $real->child('docs/x.md')->stringify } );
+  my $text = 'Edit(/'.$link->child('docs').'/**)';
+  ok rule( $text, 'allow' )->matches( $via_link, $ctx ), 'allow: the written and the real path are inside';
+  ok rule( $text, 'allow' )->matches( $via_real, $ctx ), 'allow: the real path written out';
+  ok rule( 'Read(/'.$link->child('docs').')', 'allow' )->matches( tc( list_files => { path => $real->child('docs')->stringify } ), $ctx ),
+    'allow: the directory itself';
+  ok rule($text)->matches( $via_real, $ctx ), 'deny: the real path cannot get around it';
+  ok !rule( $text, 'allow' )->matches( tc( write_file => { path => $link->child('docs/out/key')->stringify } ), $ctx ),
+    'allow: a link below it that points out is not inside';
+  ok !rule( $text, 'allow' )->matches( tc( write_file => { path => $tmp->child('docs/x.md')->stringify } ), $ctx ),
+    'allow: nothing else';
+};
+
 subtest 'WebFetch domains' => sub {
   my $r = rule('WebFetch(domain:example.com)');
   ok $r->matches( tc( web_fetch => { url => 'https://example.com/x' } ), $ctx ), 'host';

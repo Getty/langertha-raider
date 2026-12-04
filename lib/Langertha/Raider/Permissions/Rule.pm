@@ -617,7 +617,8 @@ sub _with_ancestors {
 }
 
 # The compiled forms of the pattern: one per base it can be read against
-# (the root or home as written and as real path).
+# (the root or home as written and as real path); an absolute pattern also
+# by the real path of its leading directories without a glob.
 sub _path_regexes {
   my ( $self, $ctx ) = @_;
   my $spec = $self->specifier;
@@ -634,11 +635,21 @@ sub _path_regexes {
   $rel =~ s{/+\z}{};
   my @bases = $kind eq 'abs' ? ( '' ) : @{ $kind eq 'home' ? $ctx->{homes} : $ctx->{roots} };
   my %seen;
-  return map {
+  my @regex = map {
     my $base = $_;
     my $key  = $kind.'|'.$base;
     $self->_regex_cache->{$key} //= { regex => $self->_glob_regex( $base, $rel ) };
   } grep { !$seen{$_}++ } @bases;
+  if ( $kind eq 'abs' ) {
+    my @seg = split m{/}, $rel;
+    my @lit;
+    push @lit, shift @seg while @seg && $seg[0] !~ /[*?]/;
+    my $written = $self->_lexical( '/'.join '/', @lit );
+    my $real    = $self->_real($written);
+    push @regex, $self->_regex_cache->{'abs|'.$real} //= { regex => $self->_glob_regex( '', join '/', substr( $real, 1 ), @seg ) }
+      if $real ne $written && $real !~ /[*?]/;
+  }
+  return @regex;
 }
 
 sub _glob_regex {
