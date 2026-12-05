@@ -1,0 +1,25 @@
+---
+class: standard
+completed: 2026-12-05T23:31:09Z
+created: 2026-12-05T19:47:44Z
+id: 199
+priority: high
+started: 2026-12-05T23:31:09Z
+status: done
+tags:
+- windows
+- build
+title: 'Declare Windows unsupported: configure reports OS unsupported on MSWin32'
+updated: 2026-12-05T23:31:09Z
+---
+
+On Strawberry Perl 5.42 (pre-release smoke on Windows) the suite does not finish: t/202_hall_scenarios.t hangs (the hall runs through fork() and AF_UNIX sockets), and about 44 of the first ~110 test files are red before the 150-minute limit. The causes are structural: getpwuid in lib, hooks through IO::Async::Process (needs fork), the bash tool needs bash (exit 127), drive-letter paths in permission rules. Raider does not support Windows for now; the port is its own card (k200).
+
+Done:
+- On MSWin32 the configure step prints a line containing "OS unsupported" and exits 0 without writing a Makefile. CPAN::Reporter matches /OS unsupported/ in the Makefile.PL output and grades the report NA; cpanm-reporter grades a failed configure with "-> N/A" as NA. On every other OS the build is unchanged.
+- The mechanism fits [@Author::GETTY] (for example [AssertOS] or a MakeMaker header); check it with `dzil build` and look at the generated Makefile.PL.
+- Evidence in the report: in the built dist, `perl -e '$^O = q(MSWin32); do q(./Makefile.PL); print qq(rc=$@\n)'` (or equivalent) prints "OS unsupported" and writes no Makefile; the normal configure on Linux still writes one. Full suite green.
+- The main module's POD says Raider runs on Unix-like systems.
+- Changes: one line under the next version saying Windows is not supported for now.
+
+Commit 0119c8b on ct-1205b. AssertOS (Devel::AssertOS) dies with exit 255, not exit 0, so the guard is a MakeMaker::Awesome header (bundle has no header option -> no_makemaker=1 in the bundle section + own [MakeMaker::Awesome]); no inc/ modules in tarball, no new prereq. Probe: $^O=MSWin32 do ./Makefile.PL prints 'OS unsupported', exit 0, no Makefile; Linux writes Makefile. Suite: 236 files, 2070 tests PASS, 4 skipped (offline).
