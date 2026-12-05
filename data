@@ -1,0 +1,24 @@
+---
+class: standard
+created: 2026-12-05T19:47:52Z
+id: 200
+priority: low
+status: backlog
+tags:
+- windows
+- port
+title: Run on Windows (Strawberry Perl)
+updated: 2026-12-05T19:47:52Z
+---
+
+Raider does not run on Windows yet (the build declares MSWin32 unsupported, k199). What a port needs, from a pre-release smoke on Strawberry Perl 5.42 (suite cut off at 150 minutes, about 44 of the first ~110 test files red):
+
+- getpwuid is unimplemented on Windows and is called in lib (file tools path, t/192) and in t/141; the home directory needs a portable source.
+- Hooks run through IO::Async::Process, which needs POSIX fork (t/140, t/142, t/144, t/169 and the hook-driven scenario files).
+- The bash tool needs a POSIX shell: t/194 exits 127, t/195, t/196, scenario 120-bash-claude-results.yml. Claude Code on Windows uses Git Bash; Raider would need a shell lookup and a clear message without one.
+- The hall (t/202, t/lib/Test/Raider/HallScenario.pm) uses fork() and IO::Socket::UNIX; on Windows the test hangs.
+- Paths: permission rules render Edit(//C:/...) where Edit(/C:/...) is expected (t/191); home/.claude marker and project_dir (t/120); relative lib targets in perl tools (t/20); symlink tests (t/10, t/111).
+- systemd-run loadguard (t/114) is Linux-only and needs a clear skip elsewhere.
+- More red files: t/122, t/123, t/126, t/130, t/150, t/151, t/152, t/160, t/162-166, t/171, t/172, t/174, t/176, t/181, t/199-201, t/206, t/211, t/212, t/16 (IO::Async::SSL).
+
+Done: the suite is green on Strawberry Perl (the hub runs the Windows smoke), the MSWin32 guard is gone, and the POD names Windows as supported.
