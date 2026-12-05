@@ -123,6 +123,11 @@ responses are persisted in history. Intermediate tool-call messages
 token bloat across long conversations. The full turn-by-turn record, tool
 calls and results included, is kept separately in L</session_history>.
 
+B<Platforms:> Raider runs on Unix-like systems (Linux, the BSDs, macOS,
+Cygwin). Native Windows is not supported for now: the hall needs C<fork> and
+Unix sockets, hooks run through child processes and the bash tool needs bash.
+C<Makefile.PL> reports C<OS unsupported> there and writes no Makefile.
+
 =head1 TOOL RESULTS THAT ADD MESSAGES
 
 A tool result may hand the raid user messages of its own: a list of

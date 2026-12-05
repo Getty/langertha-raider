@@ -3,6 +3,10 @@ Revision history for Langertha-Raider
 {{$NEXT}}
 
   [Distribution]
+    - Windows is not supported for now: on native Windows (MSWin32)
+      Makefile.PL reports "OS unsupported" and writes no Makefile, so CPAN
+      testers grade it NA instead of failing. Cygwin is unaffected.
+
     - A fresh install passes its tests: Skilletor is optional (recommended)
       instead of required. Looking up skills through skilletor sources
       needs a Skilletor with its Perl library, which the release on CPAN
