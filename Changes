@@ -23,6 +23,8 @@ Revision history for Langertha-Raider
       with Langertha. Term::Choose and Term::Table are no longer
       recommended: nothing uses them.
 
+    - Requires Net::Async::MCP 0.008 and Net::Async::WebSearch 0.004.
+
   [Hall]
     - The JSON the hall writes has sorted keys, so equal data gives equal
       text: `raider hall status`, the queue files, the Telegram history, the
