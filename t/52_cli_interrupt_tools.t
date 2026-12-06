@@ -9,7 +9,7 @@ use JSON::MaybeXS ();
 use POSIX qw( WIFSIGNALED WTERMSIG );
 use Path::Tiny;
 use lib 't/lib';
-use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Env qw( clear_engine_env isolate_home startup_window wait_startup );
 isolate_home();
 use Test::Raider::StubEngine qw( stub_engine alive );
 
@@ -42,13 +42,10 @@ sub interrupted_tool_run {
     die 'exec: '.$!;
   }
   my $tool_pid;
-  for (1 .. 300) {
-    ( $tool_pid ) = ( eval { $pidfile->slurp } // '' ) =~ /(\d+)/ and last;
-    select undef, undef, undef, 0.1;
-  }
+  wait_startup(q{the tool}, sub { ( $tool_pid ) = ( eval { $pidfile->slurp } // q{} ) =~ /(\d+)/ });
   $tool_pid ? kill TERM => $pid : kill KILL => $pid;
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 30;
+  local $SIG{ALRM} = sub { diag q{no death }.startup_window().q{ s after SIGTERM}; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   my $status = $?;
   alarm 0;

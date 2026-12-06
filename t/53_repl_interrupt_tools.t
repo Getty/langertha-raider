@@ -9,7 +9,7 @@ use JSON::MaybeXS ();
 use Path::Tiny;
 use Time::HiRes ();
 use lib 't/lib';
-use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Env qw( clear_engine_env isolate_home startup_window wait_startup );
 isolate_home();
 use Test::Raider::StubEngine qw( stub_engine alive );
 
@@ -77,16 +77,16 @@ sub repl_in_tool {
   close $r;
   syswrite $w, "run the tool\n";
   my $tool_pid;
-  wait_until(sub { ( $tool_pid ) = ( eval { $pidfile->slurp } // '' ) =~ /(\d+)/ }, 60);
+  wait_startup(q{the tool}, sub { ( $tool_pid ) = ( eval { $pidfile->slurp } // q{} ) =~ /(\d+)/ });
   return ( $pid, $tool_pid, $out, $stub, $w );
 }
 
-# Waits for raider to end (KILL after 30s), returns its wait status and
+# Waits for raider to end (KILL after the startup window), returns its wait status and
 # cleans up the stub and a tool process that survived.
 sub finish {
   my ( $pid, $tool_pid, $stub ) = @_;
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 30;
+  local $SIG{ALRM} = sub { diag q{no death }.startup_window().q{ s after the signal}; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   my $status = $?;
   alarm 0;
@@ -167,7 +167,7 @@ subtest 'Ctrl-C while the model answers abandons the request' => sub {
   close $r;
   syswrite $w, "hello\n";
   # From raider's start on: the request reaches the model.
-  ok(wait_until(sub { -e $seen }, 60), 'the request is on its way');
+  ok(wait_startup(q{the stub engine}, sub { -e $seen }), 'the request is on its way');
   ok((grep { $_->{type} eq 'run.started' } journal_events($out)), 'the run started');
   my $t0 = time;
   kill INT => $pid;

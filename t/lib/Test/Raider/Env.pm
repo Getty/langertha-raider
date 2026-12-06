@@ -5,8 +5,10 @@ use strict;
 use warnings;
 use Exporter 'import';
 use File::Temp qw( tempdir );
+use Test2::API qw( context );
+use Time::HiRes ();
 
-our @EXPORT_OK = qw( clear_engine_env isolate_home dev_raider );
+our @EXPORT_OK = qw( clear_engine_env isolate_home dev_raider startup_window wait_startup );
 
 # Envs the installed Langertha engines read for a base URL or token but
 # that don't end in _API_KEY, so the regex below doesn't catch them
@@ -90,6 +92,45 @@ sub dev_raider {
   die "no executable raider in $root (bin/raider, script/raider)\n" unless $bin;
   $ENV{PERL5LIB} = join ':', grep { defined && length } "$lib", grep { $_ ne "$lib" } split /:/, $ENV{PERL5LIB} // '';
   return $ENV{RAIDER_HALL_RAIDER_BIN} = $bin->stringify;
+}
+
+=func startup_window
+
+    use Test::Raider::Env qw( startup_window );
+    alarm startup_window();
+
+Seconds a test gives a spawned C<bin/raider> to start and reach what the test
+waits for (a stub engine, a pid file): 180, or C<RAIDER_TEST_STARTUP_WINDOW>.
+It is a guard against a hang, not a wait: a raider that is there earlier is
+never waited for longer. A raider compiling Langertha and itself on a loaded
+smoker needs far more than the seconds it takes on an idle machine.
+
+=func wait_startup
+
+    my $up = wait_startup( 'the stub engine', sub { -e $seen } );
+
+Polls C<$cond> every 0.1 s until it holds or L</startup_window> is over and
+returns whether it held. When the window ends first it says so with a
+C<diag> ("startup timeout after N s: raider never reached ..."), so a report
+can tell a raider that never started from one that would not die.
+
+=cut
+
+sub startup_window { $ENV{RAIDER_TEST_STARTUP_WINDOW} || 180 }
+
+sub wait_startup {
+  my ( $what, $cond ) = @_;
+  my $deadline = Time::HiRes::time() + startup_window();
+  until ( $cond->() ) {
+    if ( Time::HiRes::time() > $deadline ) {
+      my $ctx = context();
+      $ctx->diag( 'startup timeout after '.startup_window().' s: raider never reached '.$what );
+      $ctx->release;
+      return 0;
+    }
+    select undef, undef, undef, 0.1;
+  }
+  return 1;
 }
 
 1;

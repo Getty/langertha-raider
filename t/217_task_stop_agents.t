@@ -17,7 +17,7 @@ use Path::Tiny;
 use Time::HiRes ();
 use Langertha::Raider::BashTools;
 use Langertha::Raider::Tasks;
-use Test::Raider::Env qw( clear_engine_env );
+use Test::Raider::Env qw( clear_engine_env startup_window );
 use Test::Raider::SlowAI qw( slow_app );
 use Test::Raider::StubEngine qw( stub_engine );
 
@@ -165,8 +165,8 @@ subtest 'the one-shot CLI ends while its background shell runs, and stops it' =>
   }
   my $t0 = Time::HiRes::time();
   {
-    local $SIG{ALRM} = sub { kill KILL => $pid };
-    alarm 60;
+    local $SIG{ALRM} = sub { diag q{raider did not exit within }.startup_window().q{ s (slow start or hang)}; kill KILL => $pid };
+    alarm startup_window();
     waitpid $pid, 0;
     alarm 0;
   }

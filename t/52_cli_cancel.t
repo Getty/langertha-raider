@@ -10,7 +10,7 @@ use JSON::MaybeXS ();
 use POSIX qw( WIFSIGNALED WTERMSIG );
 use Path::Tiny;
 use lib 't/lib';
-use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Env qw( clear_engine_env isolate_home startup_window wait_startup );
 isolate_home();
 use Test::Raider::StubEngine qw( stub_engine alive );
 
@@ -55,8 +55,8 @@ sub spawn_raider {
 
 sub reap {
   my ( $pid ) = @_;
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 30;
+  local $SIG{ALRM} = sub { diag q{no death }.startup_window().q{ s after the signal}; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   my $status = $?;
   alarm 0;
@@ -75,11 +75,7 @@ sub cancelled_run {
   my $seen = path($root)->child('seen');
   my ( $stub, $url ) = stub_engine(bash => { command => 'true' }, delay => 60, seen => $seen);
   my ( $pid, $out, $err ) = spawn_raider($root, '-o', 'url='.$url, @flags, 'hang please');
-  my $started;
-  for (1 .. 600) {
-    $started = -e $seen and last;
-    select undef, undef, undef, 0.1;
-  }
+  my $started = wait_startup(q{the stub engine}, sub { -e $seen });
   if ($started) {
     kill INT => $pid;
   }
@@ -143,10 +139,7 @@ SKIP: {
     my ( $stub, $stub_url ) = stub_engine(bash => { command => $command });
     my ( $pid, $out ) = spawn_raider($root, '-o', 'url='.$stub_url, '--json', 'run the tool');
     my $tool_pid;
-    for (1 .. 300) {
-      ( $tool_pid ) = ( eval { $pidfile->slurp } // '' ) =~ /(\d+)/ and last;
-      select undef, undef, undef, 0.1;
-    }
+    wait_startup(q{the tool}, sub { ( $tool_pid ) = ( eval { $pidfile->slurp } // q{} ) =~ /(\d+)/ });
     if ($tool_pid) {
       kill INT => $pid;
       if ($second) {

@@ -7,7 +7,7 @@ use Test2::V0;
 use File::Temp qw( tempdir );
 use Path::Tiny;
 use lib 't/lib';
-use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Env qw( clear_engine_env isolate_home startup_window );
 isolate_home();
 use Test::Raider::StubEngine qw( stub_engine );
 
@@ -37,8 +37,8 @@ unless ($pid) {
   die 'exec: '.$!;
 }
 {
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 120;
+  local $SIG{ALRM} = sub { diag q{raider did not exit within }.startup_window().q{ s (slow start or hang)}; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   alarm 0;
 }

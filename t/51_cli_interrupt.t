@@ -12,7 +12,7 @@ use JSON::MaybeXS ();
 use POSIX qw( WIFSIGNALED WTERMSIG WIFEXITED WEXITSTATUS );
 use Path::Tiny;
 use lib 't/lib';
-use Test::Raider::Env qw( clear_engine_env isolate_home );
+use Test::Raider::Env qw( clear_engine_env isolate_home startup_window wait_startup );
 isolate_home();
 
 clear_engine_env();
@@ -47,7 +47,7 @@ sub interrupted_run {
     die 'exec: '.$!;
   }
   my $conn;
-  if (IO::Select->new($server)->can_read(30)) {
+  if (wait_startup(q{the stub engine}, sub { IO::Select->new($server)->can_read(0.1) })) {
     $conn = $server->accept;
     # The request is sent; give the loop a moment to be waiting on the reply.
     select undef, undef, undef, 0.3;
@@ -57,8 +57,8 @@ sub interrupted_run {
     kill KILL => $pid;
   }
   my $status;
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 30;
+  local $SIG{ALRM} = sub { diag q{no death }.startup_window().q{ s after SIG}.$signal; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   $status = $?;
   alarm 0;
@@ -130,13 +130,10 @@ sub startup_interrupted_run {
   close $stdin_r;
   my $wchan = path('/proc', $pid, 'wchan');
   my $blocked;
-  for (1 .. 300) {
-    $blocked = ( eval { $wchan->slurp } // '' ) =~ /pipe/ and last;
-    select undef, undef, undef, 0.1;
-  }
+  $blocked = wait_startup(q{its prompt read}, sub { ( eval { $wchan->slurp } // q{} ) =~ /pipe/ });
   $blocked ? kill $signal => $pid : kill KILL => $pid;
-  local $SIG{ALRM} = sub { kill KILL => $pid };
-  alarm 30;
+  local $SIG{ALRM} = sub { diag q{no death }.startup_window().q{ s after SIG}.$signal; kill KILL => $pid };
+  alarm startup_window();
   waitpid $pid, 0;
   my $status = $?;
   alarm 0;
