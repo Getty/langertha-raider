@@ -1,0 +1,30 @@
+---
+class: standard
+completed: 2026-12-06T06:30:44Z
+created: 2026-12-06T04:08:56Z
+id: 201
+priority: high
+started: 2026-12-06T06:30:44Z
+status: done
+tags:
+- tests
+- smoke
+title: t/51_cli_interrupt.t gives raider 30 s to reach the stub engine; a loaded smoker
+  needs longer and the test SIGKILLs it
+updated: 2026-12-06T06:30:44Z
+---
+
+Pre-release smoke on machamp, perl 5.44.0-thr, 6 jobs in parallel (suite 3365 s wallclock): t/51_cli_interrupt.t subtest 2 "--stream-json: SIGTERM ends with run.state and run.finished" fails with wait status 9 and an empty event stream (not even run.started). Subtest 1 (--json) in the same file passed.
+
+interrupted_run() waits `can_read(30)` for raider to connect to the stub engine; when it does not, it sends KILL. Raider starting from lib/ on a threaded perl under load (compile of Langertha and Raider) can take longer than 30 s, so the test kills it before it ever sent the request. The same 30 s bound guards the waitpid after the signal.
+
+Steps:
+- Wait for the connection much longer (for example 180 s, or a bound scaled for AUTOMATED_TESTING), keeping the KILL fallback only as a hang guard; the same for the alarm around waitpid.
+- When the fallback fires, say so in a diag (startup timeout vs. no death after the signal), so a smoker report shows which one it was.
+- Check the other CLI tests that spawn bin/raider with a fixed short startup window (grep can_read, alarm, timeouts in t/) and treat them alike.
+
+Proof: the test passes with an artificially slow startup (e.g. PERL5OPT loading a module that sleeps 40 s, or a wrapper), and fails the old way without the change.
+
+2026-12-06 05:16 Committed 817d7b5. Proof: old tests 5/5 subtests red with a 40 s PERL5OPT sleeper; new: PASS. Also found: t/217_task_stop_agents.t 'one-shot CLI ends while its background shell runs' misst <30 s inkl. Raider-Start und kann bei langsamem Start fehlschlagen
+
+2026-12-06 05:53 Second commit 3fcaf8f: t/217 starts t0 after the background shell runs (pidfile wait, also ends on child exit, wait status kept); Changes entry added. Proof: with a 40 s PERL5OPT sleeper the old t/217 failed exactly at 'without waiting for the shell', the new one passes; full suite green (236 files, 2070 tests). Not pushed.
