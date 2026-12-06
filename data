@@ -1,0 +1,34 @@
+---
+class: standard
+completed: 2026-12-06T21:49:43Z
+created: 2026-11-10T03:01:22Z
+id: 185
+priority: high
+started: 2026-12-06T21:49:43Z
+status: done
+tags:
+- ci
+title: 'release-binaries red for 0.504: XS::Parse::Infix missing from the packed archive'
+updated: 2026-12-06T21:49:43Z
+---
+
+The `release-binaries` workflow failed for tag 0.504 (2026-10-27, the latest run of that workflow) on x86_64 and aarch64, step "Verify binary". Run: `gh run view 40557655238 -R Getty/langertha-raider --log-failed`.
+
+    Langertha::Engine::AKIOpenAI: Can't locate XS/Parse/Infix.pm in @INC (@INC entries checked: .../archive/lib) at .../archive/lib/DynaLoader.pm line 223.
+    FAIL: packed module set
+
+An XS module loaded at run time (`XS::Parse::Infix`, pulled in by a syntax module the engine classes use) is missing from the packed archive, so the release 0.504 has no working binaries attached.
+
+## Steps
+
+1. Find what loads `XS::Parse::Infix` (`perl -MLangertha::Engine::AKIOpenAI -e 'print join "\n", grep /Parse/, keys %INC'`) and add it, with its shared object, to the binary build's module list.
+2. Run the binary build and the "packed module set" check locally the way the workflow does.
+3. Say on the card whether the 0.504 binaries should be rebuilt on the tag or whether the next release carries the fix; that choice is the maintainer's.
+
+## Proof
+
+The packed-module check passes locally for every engine class, and the workflow's next run is green.
+
+Commit 2e877ef on ct-1206n. Causes: Syntax::Operator::Equ (via JSON::Schema::Modern, every engine) boots XS::Parse::Infix by name; -M YAML::XS aborted pp in a fresh container (declared nowhere, removed); Skilletor lost from the archive since k198 made it by-string optional (now checked, packed, installed in the workflow). Proof: fresh perl:5.40-bookworm container (darkpan Net::Async::MCP 0.008, WebSearch 0.004, Langertha 0.506), build+verify+check-binary-libs green x86_64; new t/306 red vs old build script (Infix, Equ, YAML::XS), suite 2074 tests pass. Decision for maintainer: do NOT rebuild 0.504 binaries, 0.505 carries the fix. cpanfile unchanged: Infix/Equ are transitive of Langertha, Skilletor stays recommends. Also found: none.
+
+2026-12-06 21:49 Merged 2e877ef to main (hub). Suite 237 files, 2074 tests PASS; t/306 red against the old build script, green now. The 0.504 binaries are not rebuilt; 0.505 carries the fix.
