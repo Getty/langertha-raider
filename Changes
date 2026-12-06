@@ -3,6 +3,10 @@ Revision history for Langertha-Raider
 {{$NEXT}}
 
   [Distribution]
+    - The tests that start bin/raider give a slowly starting raider on busy
+      test machines up to 180 s (RAIDER_TEST_STARTUP_WINDOW) instead of
+      giving up after 30 s.
+
     - Windows is not supported for now: on native Windows (MSWin32)
       Makefile.PL reports "OS unsupported" and writes no Makefile, so CPAN
       testers grade it NA instead of failing. Cygwin is unaffected.

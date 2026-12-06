@@ -14,10 +14,11 @@ BEGIN {
 use IO::Async::Loop;
 use JSON::MaybeXS ();
 use Path::Tiny;
+use POSIX qw( WNOHANG );
 use Time::HiRes ();
 use Langertha::Raider::BashTools;
 use Langertha::Raider::Tasks;
-use Test::Raider::Env qw( clear_engine_env startup_window );
+use Test::Raider::Env qw( clear_engine_env startup_window wait_startup );
 use Test::Raider::SlowAI qw( slow_app );
 use Test::Raider::StubEngine qw( stub_engine );
 
@@ -163,14 +164,21 @@ subtest 'the one-shot CLI ends while its background shell runs, and stops it' =>
       '-m', 'stub-model', '--no-trace', '--dangerously-skip-permissions', '-o', 'url='.$url, '--json', 'start it';
     die 'exec: '.$!;
   }
+  # the clock starts when the shell runs: only what raider does after that is timed
+  my ( $status, $gone );
+  wait_startup( 'the background shell', sub {
+    return 1 if -e $pidfile && -s $pidfile;
+    if ( !$gone && waitpid( $pid, WNOHANG ) == $pid ) { $status = $?; $gone = 1 }
+    return $gone;
+  } );
   my $t0 = Time::HiRes::time();
-  {
+  unless ($gone) {
     local $SIG{ALRM} = sub { diag q{raider did not exit within }.startup_window().q{ s (slow start or hang)}; kill KILL => $pid };
     alarm startup_window();
     waitpid $pid, 0;
+    $status = $?;
     alarm 0;
   }
-  my $status = $?;
   kill KILL => $stub;
   waitpid $stub, 0;
   is( $status, 0, 'raider exits 0' ) or diag $out->slurp_utf8;
