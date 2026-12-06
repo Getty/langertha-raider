@@ -32,5 +32,6 @@ recommends 'Term::ReadLine::Gnu';
 recommends 'Skilletor';                 # skills read from skilletor sources; needs a release with its Perl library
 
 on test => sub {
+  requires 'Module::Pluggable';
   requires 'Test2::Suite';
 };
