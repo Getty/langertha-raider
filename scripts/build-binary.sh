@@ -45,7 +45,10 @@ fi
 #   Mozilla::CA           the CA bundle IO::Socket::SSL falls back to when the
 #                         target's OpenSSL dir has no certificates.
 #   LWP::Protocol::https  the https handler of Langertha's synchronous LWP path.
-for m in IO::Async::SSL Mozilla::CA LWP::Protocol::https; do
+#   Skilletor             the briefing's skilletor.json resolver. Only a
+#                         *recommends*, and Langertha::Raider::SkillResolver::
+#                         Skilletor requires it by string, so pp never sees it.
+for m in IO::Async::SSL Mozilla::CA LWP::Protocol::https Skilletor; do
   perl "${perl_inc[@]}" -M"$m" -e1 2>/dev/null \
     || { echo "ERROR: $m is not installed; cpanm $m before building." >&2; exit 1; }
 done
@@ -127,6 +130,10 @@ mods+=(-M Langertha)
 # -I lib: the checkout's modules; raider itself is not installed in CI.
 # The dependencies below load what they need by name at runtime:
 #   XS::Parse::Sublike/Keyword  Future::AsyncAwait's XS boot requires them.
+#   XS::Parse::Infix      the XS boot of Syntax::Operator::Equ (JSON::Schema::Modern,
+#                         so every engine class) requires it by name. t/ keeps
+#                         this list complete for every XS::Parse::*/Syntax::*
+#                         the engine classes load.
 #   attributes            Cpanel::JSON::XS's XS boot requires it; missing, the
 #                         boot dies half-way and the next JSON call segfaults.
 #                         pp reaches it only through incidental modules.
@@ -148,8 +155,8 @@ mods+=(-M Langertha)
 #   YAML::PP::**          its schema and loader classes, by name.
 #   IO::Socket::SSL, Net::SSLeay, Mozilla::CA  also HTTP::Tiny's by name, for
 #                         an https:// source of Skilletor (the briefing's
-#                         skilletor.json resolver); Skilletor itself is
-#                         reached through its use lines.
+#                         skilletor.json resolver).
+#   Skilletor::**         the resolver, required by string (see the check above).
 # -X Term::ReadLine::Gnu: left out on purpose. It links libreadline, which a
 #   bare target need not have; the REPL falls back to IO::Prompt::Tiny.
 # -X the Brotli codecs and Net::LibIDN: optional extras that HTTP::Message and
@@ -162,10 +169,11 @@ PAR_VERBATIM=1 pp -o "$OUT" \
   "${mods[@]}" \
   -X Term::ReadLine::Gnu -X IO::Compress::Brotli -X IO::Uncompress::Brotli -X Net::LibIDN \
   -M JSON::MaybeXS -M JSON::PP -M attributes "${optional[@]}" \
-  -M YAML::PP -M 'YAML::PP::**' -M YAML::XS \
+  -M YAML::PP -M 'YAML::PP::**' \
   -M Data::MessagePack \
   -M Module::Runtime -M Module::Pluggable::Object \
-  -M Future::AsyncAwait -M XS::Parse::Sublike -M XS::Parse::Keyword \
+  -M Future::AsyncAwait -M XS::Parse::Sublike -M XS::Parse::Keyword -M XS::Parse::Infix \
+  -M Syntax::Operator::Equ \
   -M Moose -M 'Moose::**' -M 'Class::MOP::**' -M 'MooseX::NonMoose::**' \
   -M OpenAPI::Modern -M 'JSON::Schema::Modern::**' -M 'MooX::TypeTiny::**' \
   -M 'Type::Tiny::**' -M 'Types::Standard::**' -M 'Type::Coercion::**' -M 'Eval::TypeTiny::**' \
@@ -176,6 +184,7 @@ PAR_VERBATIM=1 pp -o "$OUT" \
   -M Net::Async::WebSearch \
   -M MCP::Server \
   -M Mojo::Reactor::Poll \
+  -M Skilletor -M 'Skilletor::**' \
   -M IO::Socket::SSL -M Net::SSLeay -M Mozilla::CA \
   -M LWP::UserAgent -M LWP::Protocol::http -M LWP::Protocol::https \
   -M Term::ReadLine \

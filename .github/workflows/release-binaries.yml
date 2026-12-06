@@ -64,10 +64,11 @@ jobs:
           # it resolves only once that Langertha is on CPAN, so Langertha is
           # released first. IO::Async::SSL is a mere *recommends* upstream but
           # the binary cannot reach an https API without it; Mozilla::CA is the
-          # CA bundle for targets without system certificates. build-binary.sh
-          # refuses to build without either.
+          # CA bundle for targets without system certificates. Skilletor is a
+          # recommends too, required by string, so only the binary carries it
+          # by naming it. build-binary.sh refuses to build without any of them.
           cpanm --notest --installdeps .
-          cpanm --notest IO::Async::SSL Mozilla::CA LWP::Protocol::https
+          cpanm --notest IO::Async::SSL Mozilla::CA LWP::Protocol::https Skilletor
           cpanm --notest PAR::Packer
       - name: Compute version and asset base name
         id: v

@@ -151,7 +151,7 @@ PLIB="$plib" BIN_LANGERTHA="$bin_langertha" RAIDER_SHARE="$root/share" perl -e '
     IO::Async::Loop IO::Async::SSL IO::Socket::SSL Net::SSLeay Mozilla::CA
     Net::Async::HTTP LWP::UserAgent LWP::Protocol::https
     Net::Async::MCP MCP::Server File::Temp
-    Langertha JSON::MaybeXS YAML::PP YAML::XS Data::MessagePack
+    Langertha JSON::MaybeXS YAML::PP XS::Parse::Infix Syntax::Operator::Equ Data::MessagePack
     File::ShareDir File::ShareDir::ProjectDistDir
     Skilletor::Source::Git Skilletor::Source::Url Skilletor::Source::Local
     HTTP::Tiny Compress::Raw::Zlib Unicode::Normalize

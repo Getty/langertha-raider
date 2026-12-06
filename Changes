@@ -3,6 +3,11 @@ Revision history for Langertha-Raider
 {{$NEXT}}
 
   [Distribution]
+    - The standalone binary packs every module its engine classes load at
+      run time: the XS syntax modules (XS::Parse::Infix,
+      Syntax::Operator::Equ) and Skilletor, and a test keeps the build
+      script's module list complete.
+
     - The tests that start bin/raider give a slowly starting raider on busy
       test machines up to 180 s (RAIDER_TEST_STARTUP_WINDOW) instead of
       giving up after 30 s.
