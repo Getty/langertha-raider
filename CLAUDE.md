@@ -25,7 +25,8 @@ becomes tickets.
 ## Delegation
 
 Delegate behavior-relevant code to the right agent instead of touching it yourself —
-principle and lane are in `.claude/rules/raider-rules.md`.
+the principle is the bundle rule `.claude/rules/.local.agent-delegation.md`, the lanes
+are in `.claude/rules/raider-rules.md`.
 
 | Task | Agent |
 |---|---|
@@ -34,11 +35,16 @@ principle and lane are in `.claude/rules/raider-rules.md`.
 | Write/extend tests | `raider-test-writer` |
 | Commits, `Changes`, card → done, pre-release audit | `raider-release-manager` |
 | Read-only research, audit, gap analysis | `raider-worker` ("read-only, change nothing") |
+| Provider reality before a plan or ADR — read-only | `langertha-llm-advisor` (shared, from core) |
 
-Every subagent is a `raider-*` agent — never the built-in `general-purpose`/`Explore`/`Plan`.
+Every subagent is a team agent (`raider-*` or the shared `langertha-llm-advisor`) — never
+the built-in `general-purpose`/`Explore`/`Plan`.
 
 The agents carry their skills via `skills:` (see `.claude/agents/`); the main
-agent delegates rather than loading them. The skills are installed by skilletor from
-`.claude/skilletor.json` (sources getty, karr, langertha) into `.claude/skills/` —
-gitignored build artifacts; change a skill in its source repo and `skilletor sync`,
-never edit the installed copy.
+agent delegates rather than loading them. Skills, the shared advisor
+(`.claude/agents/.local.langertha-llm-advisor.md`) and the house rules (bundle
+`getty-cpan-dist@getty` → `.claude/rules/.local.*.md`) are installed by skilletor from
+`.claude/skilletor.json` (sources getty, karr, langertha) — gitignored build artifacts;
+change them in their source repo and `skilletor sync`, never edit the installed copy.
+Raider-only rules: `.claude/rules/raider-rules.md`. Work that touches core or another
+sibling: skill `langertha-coordination`.

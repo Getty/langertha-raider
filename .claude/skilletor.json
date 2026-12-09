@@ -23,10 +23,17 @@
       "getty-perl-release-author-getty@getty",
       "kanban-issues-karr-coordination@karr",
       "kanban-issues-karr-ticket@karr",
+      "langertha-coordination@langertha",
       "perl-ai-langertha@langertha",
       "perl-io-async-future@getty",
       "perl-mcp@getty",
       "perl-release-dist-ini@getty"
+    ],
+    "agents": [
+      "langertha-llm-advisor@langertha"
+    ],
+    "bundles": [
+      "getty-cpan-dist@getty"
     ]
   },
   "targets": [
