@@ -1,0 +1,34 @@
+---
+class: standard
+completed: 2026-12-09T20:13:43Z
+created: 2026-12-09T19:47:46Z
+id: 202
+priority: high
+started: 2026-12-09T20:08:05Z
+status: done
+tags:
+- claude-setup
+- family
+title: 'Agent team: install langertha-coordination and the shared advisor, bring the
+  setup up to date'
+updated: 2026-12-09T20:13:49Z
+---
+
+Goal: this repo's agent team works well with Langertha core and is on the current house state before work continues elsewhere.
+
+Starts after langertha k444 is on GitHub main (it adds the skill `langertha-coordination` and the shared agent `langertha-llm-advisor` to the skilletor source `langertha`; the exact names are noted on that card).
+
+1. `.claude/skilletor.json`: install `langertha-coordination@langertha` and the shared advisor agent, then `skilletor sync`. Add `langertha-coordination` to the `skills:` of the workers and the test-writer; name the advisor in the delegation part of CLAUDE.md and the rules lane table.
+2. Wherever this repo repeats family facts (core dependency direction, how to file on the core board, pins, release order), point to langertha-coordination instead of keeping a second copy.
+3. `skilletor sync` clean, `skilletor check` "up to date", plugins in `.claude/settings.json` as in the other Langertha repos (superpowers, ruler, skilletor; getty marketplace declared).
+4. Check: `ack-team check` green (OWNERS warning aside); the core skill in house format (100–180 lines); every agent skill resolves.
+5. raider has only `raider-rules.md`: install the bundle `getty-cpan-dist@getty` like the siblings (rules agent-delegation, board-karr, engineering-discipline, getty-cpan-release, publish-gate), then drop from raider-rules.md what the bundle rules now carry.
+6. `raider-core` is 185 lines: bring it into 100–180 (move detail into raider-single-binary or a reference file).
+
+Done when: committed on main through this repo's release-manager, tree clean.
+
+Limits: no live provider calls, no docker run -d / docker exec, no push, tag or release.
+
+Done on main (not pushed): 1b11e1a (skilletor.json: skill langertha-coordination@langertha, agent langertha-llm-advisor@langertha, bundle getty-cpan-dist@getty; raider-rules.md slimmed to the Raider-only parts like knarr-rules.md, advisor in the lane table; CLAUDE.md delegation names advisor, bundle rules, langertha-coordination), 932955c (langertha-coordination in skills: of raider-worker, -binary-worker, -test-writer, -release-manager; family facts in agents/raider-core replaced by pointers; disallowedTools Agent on the leaf agents release-manager and test-writer as core did in k444; raider-core 185 -> 174 lines, trigger-only description, release wiring moved to references/release-wiring.md, wrong .claude gitignore bullet corrected; raider-worker prove line gains -It/lib). Checks: skilletor sync clean, skilletor check up to date (worktree and main checkout); settings.json plugins already matched the siblings (no change); every agent skill resolves; ack-team check: all ok except guard (settings.json has no deny list for .env/~/.ssh and no ask list), ack (.ack.md missing) and owners — same three that core left as project decisions in k444, not changed here. raider-single-binary repeated no family facts (unchanged). No Changes entry (dev-only agent files). Open: guard/ack decision for the maintainer.
+
+Reviewed by the hub: ack-team check, housecheck and skilletor check green. Pushed 932955c.
