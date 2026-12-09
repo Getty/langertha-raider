@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-09T22:58:51Z
+id: 208
+priority: medium
+status: backlog
+tags:
+- repl
+- engine
+- claude-parity
+title: 'Mid-turn input: queue what the person types during a run and inject it before
+  the next iteration'
+updated: 2026-12-09T22:58:51Z
+---
+
+Decided in the grilling of 2026-12-09. The engine has inject() and drains it before iteration 2+, but nothing in lib/ calls it; the REPL blocks in run_prompt for the whole turn. Wanted: the REPL accepts input while a run is active and injects it at the next safe point; Hall and ACP use the same queue. Own slice, after full history in context and the model-derived budget have landed. Needs a decision on how a queued input is shown and journaled.
