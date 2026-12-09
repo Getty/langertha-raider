@@ -1,0 +1,19 @@
+---
+class: standard
+created: 2026-12-09T23:54:11Z
+id: 216
+priority: low
+status: backlog
+tags:
+- prompt
+- claude-parity
+- needs-adr
+- needs:langertha-holmgang#115
+title: 'System prompt: grow in small measured steps, as replaceable sections; Claude
+  on the Anthropic engine is the reference'
+updated: 2026-12-09T23:54:40Z
+---
+
+Decided in the grilling of 2026-12-09, with the maintainer's explicit brake: stay rather small, go VERY slowly. Today the base prompt is 16-20 lines joined into one string, with no env/git block, no todo or file-changed reminders and no per-model variation. Direction: the mission becomes separate sections a plugin can replace (the sections are also the blocks k206 puts cache breakpoints on); texts are written here, not copied from Claude Code. One section or reminder at a time, and each addition only when the parity bench shows it changes behaviour — no bulk port of Claude Code's prompt structure. Reference for tuning is Claude through the Anthropic engine; other model families get deviations as data, only where shown to be needed. Blocked in practice until the parity bench exists (holmgang card).
+
+Parity bench filed as langertha-holmgang#115; it is the acceptance measure for this card and for the other claude-parity cards.
