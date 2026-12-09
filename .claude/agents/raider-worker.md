@@ -6,6 +6,7 @@ skills:
   - getty-perl-core
   - perl-ai-langertha
   - raider-core
+  - langertha-coordination
   - getty-perl-moose
   - perl-io-async-future
   - perl-mcp
@@ -50,8 +51,9 @@ Never `git commit`: leave the tree commit-ready and report what changed and why,
 
 ## Verification
 
-The installed Langertha is usually stale — run against the dev tree:
-`prove -I../langertha/lib -Ilib -r t` (same `-I` for `bin/raider`).
+The installed Langertha is usually stale — run against the core tree:
+`prove -I../langertha/lib -Ilib -It/lib -r t` from the main checkout (same `-I` for
+`bin/raider`); from a worktree, where the core tree is: skill `langertha-coordination`.
 Public vs internal API: ADR 0017.
 
 Anything that changes what the standalone binary carries — a new dependency,

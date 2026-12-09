@@ -2,8 +2,10 @@
 name: raider-release-manager
 description: "Owns raider's commits and release readiness — cuts commits from the worker's commit-ready tree, writes commit messages and Changes entries, moves karr cards to done. Release audit: Langertha-Raider before release — cpanfile deps and the Langertha floor, dist.ini release chain, Changes current, dzil build clean. Workers never commit; this agent does. Never pushes, tags or releases."
 model: sonnet
+disallowedTools: Agent
 skills:
   - raider-core
+  - langertha-coordination
   - getty-git-commit-style
   - getty-git-usage
   - getty-perl-release-author-getty
@@ -24,8 +26,8 @@ gets its `Changes` entry in the same commit. After committing, move the karr car
 code goes back to the worker as a note on its card, not as your own fix. **Never**
 `git push`, tag, or run `dzil release` — the maintainer's call every time.
 
-1. **cpanfile** — every dep declared; the `Langertha` floor is deliberate and
-   moves up whenever this dist starts using a new Langertha feature.
+1. **cpanfile** — every dep declared; the `Langertha` pin and the family release
+   order (core first): skill `langertha-coordination`.
 2. **dist.ini** — check it follows the `[@Author::GETTY]` pattern used by
    `langertha-knarr`/`langertha-skeid`. The Docker Hub image is built and pushed
    by the bundle's Docker::API (`docker_image` + `docker_tags = latest %V %v`, no

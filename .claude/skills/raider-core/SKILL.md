@@ -1,6 +1,6 @@
 ---
 name: raider-core
-description: "Use when working inside the Langertha-Raider distribution — the one kernel with the assistant and project profiles, the three sources of truth (CONTEXT.md, docs/adr/, the karr board), the one-way dependency to langertha core, the public/internal API rule, the reserved App::Raider stubs, the test layout and the release wiring. Raiders own context, tools, permissions, hooks, subagents, worktrees, Hall and ACP."
+description: "Use when working inside the Langertha-Raider distribution — its module map, ADRs, core hooks, public/internal API rule, App::Raider stubs, vocabulary, test layout or release wiring."
 ---
 
 # Raider core — the map and the invariants
@@ -39,11 +39,15 @@ Raider is the Perl-native agent runtime: one kernel, two profiles (ADR 0002) —
 `bin/raider` and `bin/raider-hall` are the executables; `share/packs` carries the shipped
 packs.
 
-## The dependency direction is one-way
+## Raider's side of the one-way dependency
 
-Raider → Langertha core, never back. Core keeps exactly two soft references to Raider,
-both documented exceptions: a lazy `use_module` sugar path in `Langertha.pm` and a runtime
-`->isa()` string check in `Plugin.pm`. Do not turn them into a hard dependency.
+The family rule (siblings require core, never back), filing on core's board, pinning
+`Langertha`, testing against the core tree and the release order: skill
+`langertha-coordination`. What is Raider's own:
+
+Core keeps exactly two soft references to Raider, both documented exceptions: a lazy
+`use_module` sugar path in `Langertha.pm` and a runtime `->isa()` string check in
+`Plugin.pm`. Do not turn them into a hard dependency.
 
 From core this dist uses the public hooks only: `Langertha::RunContext`, `Langertha::Usage`,
 `Langertha::Plugin` and the roles `PluginHost` / `Runnable`; the engine hooks
@@ -138,39 +142,24 @@ usage, packs, tasks · `300`–`399` cron, monitor, worktrees.
 money. Once opted in, nothing skips any more: a missing key, an unusable provider or a
 failed run is a **failure**, not a skip.
 
-Verify against the dev Langertha (the installed one is usually stale):
-`prove -I../langertha/lib -Ilib -It/lib -r t` — recursive, `t/` has subdirectories.
+Verify against the core tree, not the installed (usually stale) Langertha: from the main
+checkout `prove -I../langertha/lib -Ilib -It/lib -r t` — recursive, `t/` has subdirectories.
+From a worktree `../langertha` points nowhere and `prove -I` skips it silently — skill
+`langertha-coordination`.
 
 ## Release wiring
 
-`dist.ini` is `[@Author::GETTY]` plus what this repo adds:
-
-- `.claude/`, `CLAUDE.md`, `CONTEXT.md`, `.github/` and `misc/agent-context/` ship with the
-  dist (the bundle default). `gather_exclude_match` keeps `^docs/`, `^scripts/`, `^maint/`
-  and `^assets/` out — `Git::GatherDir` gathers every tracked file, so a new top-level
-  directory ships unless it gets its own line.
-- `docker_image = raudssus/raider` with `docker_tags = latest %V %v` — the bundle's
-  Docker::API talks to the container engine at `DOCKER_HOST` over the Engine HTTP API (no
-  docker binary; rootless Podman works) and builds the image from the built dist in
-  **every** build — `dzil build`, `dzil test` and `dzil release` alike.
-  `DZIL_DOCKER_API_SKIP=1 dzil build` skips the engine contact; `dzil release` refuses to run with it.
-- `GitHub::CreateRelease` publishes the GitHub release once the tag is pushed: the Changes
-  section as notes, the CPAN tarball attached, the token from `~/.github-identity`. **Never
-  create the release from `run_after_release`** — that hook runs before the tag exists, so
-  `gh` puts the tag on the old remote head and `Git::Push` then fails on it.
-- No build arguments are passed: `RAIDER_DOCKER_BUILD_ARGS` is gone. The published image is
-  the Dockerfile's **last** stage (`runtime-root`) — keep it last, the bundle builds no
-  other. The GitHub release is what fires `.github/workflows/release-binaries.yml`.
-- The standalone binary is a separate lane: `scripts/build-binary.sh` (PAR::Packer) plus
-  `verify-binary.sh` and `check-binary-libs.sh`. That is skill `raider-single-binary` and
-  `raider-binary-worker`'s lane — not this one's.
+`dist.ini` is `[@Author::GETTY]` plus a gather exclude list, the `raudssus/raider` Docker
+image (built in **every** `dzil build`/`test`/`release` unless `DZIL_DOCKER_API_SKIP=1`) and
+`GitHub::CreateRelease` — never create the release from `run_after_release`. Details, and
+why the Dockerfile's last stage stays `runtime-root`: [references/release-wiring.md](references/release-wiring.md).
 
 ## Repo mechanics
 
-- **`.claude/` is git-ignored except for a whitelist.** The root `.gitignore` ignores
-  `.claude/*` and re-admits `settings.json`, `agents/`, `skills/`, `rules/` — a *new*
-  directory under `.claude/` stays invisible to git until it is whitelisted there; check
-  with `git status --short`. `/.claude/worktrees/` is ignored explicitly.
+- **What git ignores under `.claude/`.** The root `.gitignore` drops `/.claude/worktrees/`;
+  `.claude/.gitignore` (skilletor's block) drops the installed `.local.*` agents and rules,
+  `skilletor.local.json` and `skilletor.lock.json`. Anything else new there is not ignored —
+  check with `git status --short`.
 - **Two kinds of skill live under `.claude/skills/`.** The ones `skilletor` installs carry
   a `.gitignore` holding `*` in their own directory — build artifacts, overwritten by the
   next `skilletor sync`; change them in their source, never here. The repo-owned ones are
