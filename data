@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-09T23:48:37Z
+id: 213
+priority: medium
+status: backlog
+tags:
+- hooks
+- config
+- needs-adr
+title: 'Register extensions: plugins: config key, --plugin flag, Langertha::Raider::Plugin
+  namespace'
+updated: 2026-12-09T23:48:37Z
+---
+
+Decided in the grilling of 2026-12-09 (keep it simple, something stable first). Today the plugin list is hard-coded in Application::run_plugins; the only route for third-party code is subclassing Application, which is internal per ADR 0017. Wanted: a `plugins:` key in the raider config, a `--plugin` flag, and a namespace (`Langertha::Raider::Plugin::X`, short `X`). Home config and flag load without asking; plugins named by a project config are foreign Perl code and load only after a one-time approval per workspace, like project MCP servers (ADR 0029). Depends on the hook pipeline card.
