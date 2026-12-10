@@ -1,0 +1,21 @@
+---
+class: standard
+completed: 2026-12-10T00:45:43Z
+created: 2026-12-10T00:25:10Z
+id: 217
+priority: medium
+started: 2026-12-10T00:45:43Z
+status: done
+tags:
+- docs
+- needs-adr
+title: 'ADR + CONTEXT.md: Claude Code behaviour comes first; the assistant side is
+  looked at later'
+updated: 2026-12-10T00:45:52Z
+---
+
+Decided in the grilling of 2026-12-09/10. CONTEXT.md describes raider as two equal things from one kernel (ADR 0002): assistant (home, Telegram, cron, Hall) and project agent (Claude Code side). Maintainer: concentrate primarily on the Claude Code behaviour and think of Claude Code first in everything; a lot of the assistant behaviour is being cut anyway and is looked at later. Record that as an ADR (amending the reading of ADR 0002) and adjust the Vision section of CONTEXT.md: where the two sides conflict, the Claude Code side decides; Hall/Telegram/assistant do not drive a kernel decision for now. Pure prose; no code.
+
+ADR 0035 written (docs/adr/0035-claude-code-behaviour-comes-first.md) and the Vision of CONTEXT.md adjusted; in the working tree, not committed yet.
+
+Committed in 88448b5 (ADR 0035 + CONTEXT.md Vision).
