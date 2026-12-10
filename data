@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-10T03:33:15Z
+id: 223
+priority: medium
+status: backlog
+tags:
+- engine
+- claude-parity
+- needs:langertha#457
+title: 'Retry follow-ups: transport failures, the compression request, a subagent''s
+  model.retry, config keys'
+updated: 2026-12-10T03:33:15Z
+---
+
+Left open by k203 (e6d902d). (1) Connection failures and timeouts on Net::Async::HTTP arrive as plain strings and are not retried — waits on langertha#457 (public transport classifier). (2) The request compress_history_f makes itself is not retried. (3) A subagent's model.retry goes to Subagent->event, which drops non-journal types, so the person does not see a subagent waiting on a rate limit. (4) max_retries / retry_base_delay / retry_max_delay are attributes only: no config key, no flag. (5) Defaults are the worker's choice (4 retries, 1 s doubling, 60 s cap, a Retry-After above the cap ends the run) and more conservative than Claude Code — review against the parity bench. (6) The error text a person sees now ends with "at .../Raider.pm line N." and cuts the body at 500 characters.
