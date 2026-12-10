@@ -2273,35 +2273,31 @@ sub _build_raider {
     input   => sub { $weak ? $weak->_hook_fields : () },
     on_stop => sub { $weak->cancel if $weak },
   );
-  return Langertha::Raider->new(
-    _tool_gate                 => $app->tool_gate(
+  my $on_event = sub { $weak->event(@_) if $weak };
+  # The arguments of the main raider (Langertha::Raider::Application's
+  # _raider_args) with this run in the place of the main one.
+  return Langertha::Raider->new( $app->_raider_args(
+    engine       => $self->engine,
+    mission      => $self->mission,
+    on_event     => $on_event,
+    plugins      => [ $app->run_plugins( $on_event, %hook ) ],
+    gate         => [
       policy     => $self->permissions,
-      on_event   => sub { $weak->event(@_) if $weak },
+      on_event   => $on_event,
       binding    => sub { $weak ? $weak->approval_binding : () },
       unattended => sub { $weak && $weak->detached ? 'this agent runs in the background' : undef },
-    ),
-    ( $app->context->claude_layout
-      ? ( _tool_hook => $app->tool_hook( %hook, on_event => sub { $weak->event(@_) if $weak } ) ) : () ),
+    ],
+    hook         => [ %hook, on_event => $on_event ],
     # agent and send_message run on the loop (ADR 0027 section 9); the shell
-    # tools know this run as their caller (its notifications, detached). The
-    # read-only stock tools run together as in the main run (k207).
-    async_tools                => {
-      %{ $app->_read_async_tools },
-      ( $self->depth < $app->max_agent_depth ? %{ $self->_agent_tools->async_tools } : () ),
-      %{ $app->_shell_async_tools(
-        recipient => sub { $weak && $weak->has_task_id ? $weak->task_id : 'main' },
-        detached  => sub { $weak ? $weak->detached : 0 },
-        working_directory => sub { $weak ? $weak->working_root : undef },
-      ) },
-    },
-    engine                     => $self->engine,
-    mission                    => $self->mission,
-    max_iterations             => $app->max_iterations,
-    $app->_raider_retry_args( sub { $weak->event(@_) if $weak } ),
-    $app->_raider_context_args( $self->engine ),
-    plugins                    => [ $app->run_plugins( sub { $weak->event(@_) if $weak }, %hook ) ],
-    on_iteration               => sub { $weak ? [ $weak->_take_messages ] : undef },
-  );
+    # tools know this run as their caller (its notifications, detached).
+    agent_tools  => $self->depth < $app->max_agent_depth ? $self->_agent_tools->async_tools : {},
+    shell        => [
+      recipient => sub { $weak && $weak->has_task_id ? $weak->task_id : 'main' },
+      detached  => sub { $weak ? $weak->detached : 0 },
+      working_directory => sub { $weak ? $weak->working_root : undef },
+    ],
+    on_iteration => sub { $weak ? [ $weak->_take_messages ] : undef },
+  ) );
 }
 
 __PACKAGE__->meta->make_immutable;

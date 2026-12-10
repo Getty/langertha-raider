@@ -4389,22 +4389,49 @@ sub _raider_retry_args {
 # conversation (ADR 0027 section 4).
 sub _build_raider {
   my ($self) = @_;
-  my @plugins = $self->_raider_plugins;
   weaken(my $app = $self);
-  return Langertha::Raider->new(
-    no_session_embeddings      => $self->session_embeddings->{enabled} ? 0 : 1,
-    _tool_gate                 => $self->tool_gate,
-    ( $self->context->claude_layout ? ( _tool_hook => $self->tool_hook ) : () ),
-    async_tools                => { %{ $self->_read_async_tools }, %{ $self->_async_agent_tools },
-      %{ $self->_shell_async_tools(recipient => 'main', detached => 0,
-        working_directory => sub { $app ? $app->working_root : undef }) } },
-    engine                     => $self->_engine,
-    mission                    => $self->mission,
+  return Langertha::Raider->new($self->_raider_args(
+    engine       => $self->_engine,
+    mission      => $self->mission,
+    on_event     => sub { $app->event(@_) if $app },
+    plugins      => [ $self->_raider_plugins ],
+    agent_tools  => $self->_async_agent_tools,
+    shell        => [ recipient => 'main', detached => 0,
+      working_directory => sub { $app ? $app->working_root : undef } ],
+    on_iteration => sub { $app ? [ $app->_take_main_messages ] : undef },
+    own          => [ no_session_embeddings => $self->session_embeddings->{enabled} ? 0 : 1 ],
+  ));
+}
+
+# The constructor arguments of a raider of the application: the main one
+# (_build_raider) and a subagent's (Langertha::Raider::Subagent/raider). The
+# one place they are assembled, so an argument added here reaches both
+# (k205). What the two runs do differently comes in as %o:
+#   engine, mission  the run's own; the context budget is the engine's
+#   on_event         the consumer of the run's model.retry and
+#                    context.compacted events
+#   plugins          name + {args} pairs for Langertha::Raider/plugins
+#   gate, hook       the arguments of tool_gate and tool_hook
+#   agent_tools      agent and send_message as asynchronous tools
+#   shell            the arguments of _shell_async_tools
+#   on_iteration     the run's source of queued messages
+#   own              arguments only this raider gets
+sub _raider_args {
+  my ($self, %o) = @_;
+  my @plugins = @{ $o{plugins} };
+  return (
+    _tool_gate                 => $self->tool_gate(@{ $o{gate} // [] }),
+    ( $self->context->claude_layout ? ( _tool_hook => $self->tool_hook(@{ $o{hook} // [] }) ) : () ),
+    async_tools                => { %{ $self->_read_async_tools }, %{ $o{agent_tools} },
+      %{ $self->_shell_async_tools(@{ $o{shell} }) } },
+    engine                     => $o{engine},
+    mission                    => $o{mission},
     max_iterations             => $self->max_iterations,
-    $self->_raider_retry_args(sub { $app->event(@_) if $app }),
-    $self->_raider_context_args($self->_engine),
+    $self->_raider_retry_args($o{on_event}),
+    $self->_raider_context_args($o{engine}),
     (@plugins ? (plugins => \@plugins) : ()),
-    on_iteration               => sub { $app ? [ $app->_take_main_messages ] : undef },
+    on_iteration               => $o{on_iteration},
+    @{ $o{own} // [] },
   );
 }
 
