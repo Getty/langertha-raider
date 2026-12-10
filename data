@@ -1,0 +1,25 @@
+---
+claimed_at: 2026-12-10T03:31:46Z
+claimed_by: raider-worker
+class: standard
+completed: 2026-12-10T03:31:46Z
+created: 2026-12-10T01:51:21Z
+id: 219
+priority: high
+started: 2026-12-10T02:28:07Z
+status: done
+tags:
+- engine
+- context
+- risk
+title: Context-size tracking must add cache reads and writes on the Anthropic wire
+updated: 2026-12-10T03:31:46Z
+---
+
+Advisor finding of 2026-12-10; must land before prompt caching is switched on (k206). Raider stores the prompt size from Usage->input_tokens (_read_turn_f in lib/Langertha/Raider.pm). On Anthropic that field leaves out cached tokens: total input = cache_read + cache_creation + input_tokens; core keeps the wire value and records input_includes_cache=0. After the first cache hit raider would see a prompt of a few hundred tokens, never compact, and overflow the window. Fix: prompt size = input_tokens + (input_includes_cache ? 0 : cached_tokens + cache_write_tokens); the same wherever usage is reported (ledger, Langfuse). Core has only uncached_input_tokens, not the reverse sum — a public total on Usage would be a small core addition, not required. Feeds ADR 0037 (budget) directly.
+
+2026-12-10 02:31 Fix in place: new Langertha::Raider->_usage_prompt_tokens (input_tokens + cached_tokens + cache_write_tokens when Usage->input_includes_cache is defined and false, input_tokens otherwise) feeds _last_prompt_tokens in _read_turn_f. Regression test t/93_raider_cache_prompt_tokens.t was red before (tracked 40 instead of 840, no compaction), green after; OpenAI-nested and canonical input_includes_cache=1 shapes are not double-counted. Other usage sites: CLI::Runner context display reads _last_prompt_tokens (fixed with it); ledger, model.usage event, Trace token_stats and Langfuse usage pass the wire counts through unchanged - only the POD claim that cache counts are part of input_tokens was corrected (false on the Anthropic wire). Full suite still to run.
+
+2026-12-10 02:48 Done, not committed. Change: Langertha::Raider->_usage_prompt_tokens (lib/Langertha/Raider.pm) - prompt size = input_tokens + cached_tokens + cache_write_tokens when Usage->input_includes_cache is defined and false, else input_tokens; _read_turn_f stores that in _last_prompt_tokens (drives compress_history_f, in-loop compaction and the CLI's 'N/M tok' line). Docs: the claim 'cache counts are part of input_tokens' corrected in bin/raider (model.usage), Plugin::Events and Application->note_usage POD - numbers in the stream and ledger are unchanged (wire pass-through). New test t/93_raider_cache_prompt_tokens.t (untracked, needs git add): red before the fix (tracked 40 instead of 840, no compaction), green after; OpenAI-nested and input_includes_cache=1 shapes not double-counted. Verified: prove -I../langertha/lib -lr -It/lib t = PASS, 239 files / 2085 tests; skipped: t/168 (Skilletor), t/82 (live), t/live/10, t/live/20. After that run only POD in bin/raider and Application.pm changed; t/50_cli_stream_event_catalog, t/00*, t/240-244, t/93* rerun green. Left as is and reported: model.usage carries no input_includes_cache, so Subagent's subagent_tokens (input+output) and Trace token_stats under-report on Anthropic once caching is on; Langfuse usage mirrors core's own (wire input_tokens); ADR 0026 states the wrong claim and wants an addendum.
+
+Committed as 3229dbb.
