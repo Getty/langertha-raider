@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T06:08:48Z
+id: 231
+priority: medium
+status: backlog
+tags:
+- tests
+- engine
+title: 't/218 subtest 4 is flaky: tool.result events of a concurrent read group can
+  arrive in completion order'
+updated: 2026-12-10T06:08:48Z
+---
+
+Seen 2026-12-10 on unmodified main (7a0962f) under host load ~37: 2 of 12 runs of t/218_concurrent_reads.t fail in subtest 4 ("a tool that is not read-only splits the group") at line 146 with result c2 before result c1. The model gets the results in call order (other subtests pin that); what swaps is the order in which the two results of one concurrent group are observed by the test. Decide which it is: (a) the test asserts an order of events that is not promised for a group — fix the test to compare per group as a set; or (b) the tool.result events are meant to be in call order — then the loop emits them in completion order under load, a real ordering bug from k207 (54e7333). Until then a full-suite run on a busy host can go red here.
