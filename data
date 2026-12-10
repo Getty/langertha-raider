@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T03:33:48Z
+id: 226
+priority: low
+status: backlog
+tags:
+- engine
+- claude-parity
+title: 'Reasoning effort follow-ups: persisting /effort, per-agent effort, Hall, environment
+  variable'
+updated: 2026-12-10T03:33:48Z
+---
+
+Left undecided by k209. (1) /effort saves nothing, unlike /model and unlike Claude Code — saving would write a raider config into a Claude-only project and turn it into a raider project. (2) An agent file's effort is not acted on: ADR 0027 says no effort for subagents; Claude Code supports it. (3) The Hall passes --model to a raider it spawns but no effort. (4) No environment variable like Claude Code's. (5) The warning for an engine or model that does not take the level is on the CLI only; Hall and ACP say nothing. Each needs a decision before code.
