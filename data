@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-10T01:50:21Z
+id: 218
+priority: medium
+status: backlog
+tags:
+- security
+- config
+- '0.600'
+title: 'LANGERTHA_ENGINE_<NAME>_URL: a key read from the environment here and passed
+  to the constructor bypasses core''s url rule'
+updated: 2026-12-10T01:50:21Z
+---
+
+From the core k446 review (2026-12-10, core 0.600, not yet released). Core gains LANGERTHA_ENGINE_<NAME>_URL (and a per-engine config file) that can move an engine to another host; core then refuses to send the legacy key (LANGERTHA_<NAME>_API_KEY) there and only uses LANGERTHA_ENGINE_<NAME>_API_KEY or a constructor key. EngineResolver.pm around line 311 reads OPENAI_API_KEY (and similar) from the environment itself and passes it to the constructor - a constructor key is the caller s choice, so core sends it to whatever url the environment variable set. Decide: skip the own environment key when the engine url came from LANGERTHA_ENGINE_<NAME>_URL / a config, or leave the key lookup to core.
