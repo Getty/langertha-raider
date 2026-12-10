@@ -881,6 +881,16 @@ tool of the same name from another source alone:
 
     async_tools => { bash => { code => \&bash_f, applies => sub { $mine{ refaddr $_[0] } } } },
 
+A HashRef without C<code> that is C<concurrent> gives the tool no handler:
+its call stays the source's own C<call_tool>, and only takes part in the
+groups below -- for a tool that changes nothing and shares no state with
+its neighbours (C<applies> holds for it too):
+
+    async_tools => { read_file => { concurrent => 1 } },
+
+A source's call that blocks still runs alone while it blocks; what the
+calls of a group share is the time their hooks, plugins and Futures wait.
+
 Consecutive calls of one model turn whose tools are C<concurrent> run at
 the same time: each through the whole path above, their results appended
 in the order of the calls. Any other call -- and a self-tool always --
@@ -2822,20 +2832,23 @@ async sub _execute_tool_calls_f {
 
 # The async tool $name as { code => CodeRef, concurrent => 0|1 }, or nothing
 # (see async_tools); $mcp is the source that offers $name in this raid, which
-# a handler's applies may decline.
+# a handler's applies may decline. code is undef for an entry without a
+# handler: the source's own call, marked concurrent.
 sub _async_tool {
   my ( $self, $name, $mcp ) = @_;
   return unless defined $name;
   my $tool = $self->async_tools->{$name} or return;
   return { code => $tool, concurrent => 0 } if ref $tool eq 'CODE';
-  return unless ref $tool eq 'HASH' && ref $tool->{code} eq 'CODE';
+  return unless ref $tool eq 'HASH';
+  # Without a handler an entry only marks the source's own tool as concurrent.
+  return unless ref $tool->{code} eq 'CODE' || ( !defined $tool->{code} && $tool->{concurrent} );
   return if ref $tool->{applies} eq 'CODE' && !$tool->{applies}->($mcp);
   return { code => $tool->{code}, concurrent => $tool->{concurrent} ? 1 : 0 };
 }
 
 # Whether the call $tc may run at the same time as its concurrent
-# neighbours: its tool, by the name the model called, is a concurrent async
-# tool that a source offers -- never a self-tool.
+# neighbours: its tool, by the name the model called, is a concurrent entry
+# of async_tools that a source offers -- never a self-tool.
 sub _concurrent_call {
   my ( $self, $state, $tc ) = @_;
   my ( $name ) = $self->_tool_call_name_input($state->{engine}, $tc);
@@ -3131,7 +3144,7 @@ async sub _call_mcp_tool_f {
     $self->_cancelled_tool_result($name), 1, $ctx) if $self->cancel_requested;
 
   my $async = $self->_async_tool($name, $mcp);
-  my $call_f = ( $async
+  my $call_f = ( $async && $async->{code}
     ? Future->call($async->{code}, $input, %{ $ctx // {} })
     : $mcp->call_tool($name, $input) )->else(sub {
     my ( $error ) = @_;

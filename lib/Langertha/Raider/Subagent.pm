@@ -2272,8 +2272,10 @@ sub _build_raider {
     ( $app->context->claude_layout
       ? ( _tool_hook => $app->tool_hook( %hook, on_event => sub { $weak->event(@_) if $weak } ) ) : () ),
     # agent and send_message run on the loop (ADR 0027 section 9); the shell
-    # tools know this run as their caller (its notifications, detached).
+    # tools know this run as their caller (its notifications, detached). The
+    # read-only stock tools run together as in the main run (k207).
     async_tools                => {
+      %{ $app->_read_async_tools },
       ( $self->depth < $app->max_agent_depth ? %{ $self->_agent_tools->async_tools } : () ),
       %{ $app->_shell_async_tools(
         recipient => sub { $weak && $weak->has_task_id ? $weak->task_id : 'main' },

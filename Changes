@@ -59,6 +59,16 @@ Revision history for Langertha-Raider
       rule written with the link also catches a call that names the real
       path. A link below the named directory still leads outside of it.
 
+  [Tools]
+    - Consecutive calls of read_file, list_files, glob, grep, web_search and
+      web_fetch in one model turn run as one group, as agent calls already
+      do: each still passes its hooks, the inputSchema check and the
+      permission gate, results reach the model in call order, and any other
+      tool ends the group. The tools' bodies still block and run one after
+      another; a group shares the waiting time of hooks, plugins and the
+      gate. Langertha::Raider's async_tools takes an entry
+      { concurrent => 1 } without a handler for this.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a

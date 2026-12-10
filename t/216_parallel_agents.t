@@ -137,6 +137,8 @@ subtest 'Ctrl-C cuts off both calls of a group; the run ends after the agents' =
   is( [ grep { defined } values %{ $app->_live_subagents } ], [], 'no live subagent left' );
 };
 
+# A tool that is not concurrent: list_files, the tool between them until
+# k207, is read-only and joins the group now (t/218_concurrent_reads.t).
 subtest 'a call of another tool between them ends the group' => sub {
   my @events;
   my $app = slow_app(
@@ -144,7 +146,7 @@ subtest 'a call of another tool between them ends the group' => sub {
     sub_delay => 0.05,
     on_event  => collect( \@events ),
     script    => [
-      { tool_calls => [ [ agent => { description => 'One', prompt => 'P1' } ], [ list_files => { path => '.' } ],
+      { tool_calls => [ [ agent => { description => 'One', prompt => 'P1' } ], [ write_file => { path => 'between.txt', content => 'x' } ],
         [ agent => { description => 'Two', prompt => 'P2' } ] ] },
       { text => 'R1' },
       { text => 'R2' },
@@ -155,7 +157,7 @@ subtest 'a call of another tool between them ends the group' => sub {
   my ($first_done) = @{ of_type( \@events, 'agent.finished', agent_id => 'agent_1' ) };
   my ($second)     = @{ of_type( \@events, 'agent.started', agent_id => 'agent_2' ) };
   ok( $first_done->{at} <= $second->{at}, 'agent_2 starts after agent_1 finished' );
-  is( [ map { $_->{tool_call}->name } @{ $app->mock_engine->results }[-3 .. -1] ], [qw( agent list_files agent )],
+  is( [ map { $_->{tool_call}->name } @{ $app->mock_engine->results }[-3 .. -1] ], [qw( agent write_file agent )],
     'results in call order' );
   like( texts_of( $app, 'agent' ), [ qr/\AR1\n/, qr/\AR2\n/ ], 'each its report' );
 };

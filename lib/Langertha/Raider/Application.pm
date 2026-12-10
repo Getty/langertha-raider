@@ -2546,6 +2546,11 @@ sub _mcp_client {
     delete @$clients{ grep { !defined $clients->{$_} } keys %$clients };
     weaken($clients->{refaddr $client} = $client);
   }
+  if ($self->_concurrent_read_tools->{ $server->name }) {
+    my $clients = $self->_read_clients;
+    delete @$clients{ grep { !defined $clients->{$_} } keys %$clients };
+    weaken($clients->{refaddr $client} = $client);
+  }
   return $client;
 }
 
@@ -2561,6 +2566,42 @@ sub _serves_shell_tools {
   return 0 unless ref $mcp;
   my $client = $self->_bash_clients->{refaddr $mcp};
   return $client && refaddr $client == refaddr $mcp ? 1 : 0;
+}
+
+# The stock tools that only read, by the name of their server: consecutive
+# calls of them in one model turn run as one group (k207), as Claude Code
+# runs its read-only tools together. None of them changes a file, a shell
+# or a list; what they share -- the read state, the search tools' count of
+# hidden paths -- is touched only inside one call, which never yields.
+sub _concurrent_read_tools {
+  return {
+    'raider-files'  => [qw( read_file list_files )],
+    'raider-search' => [qw( glob grep )],
+    'raider-web'    => [qw( web_search web_fetch )],
+  };
+}
+
+# The MCP clients of those servers (or of a subagent's filtered copies),
+# held weakly, as _bash_clients.
+has _read_clients => (is => 'ro', init_arg => undef, default => sub { {} });
+
+# True when $mcp is a client the application made for one of the servers of
+# _concurrent_read_tools.
+sub _serves_read_tools {
+  my ($self, $mcp) = @_;
+  return 0 unless ref $mcp;
+  my $client = $self->_read_clients->{refaddr $mcp};
+  return $client && refaddr $client == refaddr $mcp ? 1 : 0;
+}
+
+# The read-only stock tools as concurrent entries of a raider's async_tools
+# (Langertha::Raider/async_tools), without a handler: the call stays the
+# server's own. A tool of the same name from another source is left alone.
+sub _read_async_tools {
+  my ($self) = @_;
+  weaken(my $app = $self);
+  my $applies = sub { $app && $app->_serves_read_tools($_[0]) };
+  return { map { $_ => { concurrent => 1, applies => $applies } } map { @$_ } values %{ $self->_concurrent_read_tools } };
 }
 
 sub _build_tool_servers {
@@ -3941,7 +3982,7 @@ sub _build_raider {
     no_session_embeddings      => $self->session_embeddings->{enabled} ? 0 : 1,
     _tool_gate                 => $self->tool_gate,
     ( $self->context->claude_layout ? ( _tool_hook => $self->tool_hook ) : () ),
-    async_tools                => { %{ $self->_async_agent_tools },
+    async_tools                => { %{ $self->_read_async_tools }, %{ $self->_async_agent_tools },
       %{ $self->_shell_async_tools(recipient => 'main', detached => 0,
         working_directory => sub { $app ? $app->working_root : undef }) } },
     engine                     => $self->_engine,
