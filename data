@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T06:00:39Z
+id: 230
+priority: high
+status: backlog
+tags:
+- release
+- deps
+title: 'cpanfile floors: Langertha 0.507 is unreleased, Net::Async::WebSearch 0.004
+  and Net::Async::MCP 0.008 are not on CPAN'
+updated: 2026-12-10T06:00:39Z
+---
+
+State of 2026-12-10: cpanm --installdeps . cannot satisfy three floors. (1) Langertha 0.507 — set by k203 (e6d902d); CPAN has 0.506, which has no Langertha::Error; raider's retry (k203) and the context_exceeded safety net (k211) need it, so the floor is right and core must be released first (family rule). (2) Net::Async::WebSearch 0.004 (CPAN: 0.003) and (3) Net::Async::MCP 0.008 (CPAN: 0.007) — both from f5c8fdb "Require the versions of this release round", not checked whether raider uses anything newer; the suite ran green against WebSearch 0.003. The maintainer is checking those repos: either a CPAN release of both, or the floors go back down. Until then a fresh machine cannot install raider's deps from CPAN; tests run with -I../langertha/lib. Related: dzil install in the core checkout fails on a missing author plugin (Dist::Zilla::Plugin::Test::Perl::Critic) — dzil authordeps --missing | cpanm there.
