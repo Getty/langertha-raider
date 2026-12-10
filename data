@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-10T02:27:19Z
+claimed_by: raider-test-writer
+class: standard
+completed: 2026-12-10T02:27:19Z
+created: 2026-12-10T02:11:38Z
+id: 220
+priority: high
+started: 2026-12-10T02:27:19Z
+status: done
+tags:
+- tests
+title: t/160 test 11 expects the agents' briefing.skills without langertha-coordination
+updated: 2026-12-10T02:27:19Z
+---
+
+Red on main since 932955c (k202), which added langertha-coordination to briefing.skills of the raider agents in .claude/agents; subtest "the repository's own .claude/agents" in t/160_context_agents.t (line ~346) still expects the old lists. Found while reviewing k207; unrelated to that change. The claim the test makes (raider reads this repository's own agent files and their declared skills) is right — the expectation is stale. Consider whether the test should hard-code the skill lists at all, since every skill added to an agent breaks it.
+
+2026-12-10 02:12 t/160 subtest 11: expected skill lists replaced by a frontmatter read (YAML::PP, independent of the catalogue) plus a floor (raider-core, kanban-issues-karr-ticket) per agent. Verified: prove t/160 passes.
+
+2026-12-10 02:12 Fixed in t/160_context_agents.t only; prove of that file green (12 subtests).
+
+2026-12-10 02:27 Committed in 86f069f
