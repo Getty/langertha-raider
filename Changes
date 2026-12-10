@@ -69,6 +69,13 @@ Revision history for Langertha-Raider
       gate. Langertha::Raider's async_tools takes an entry
       { concurrent => 1 } without a handler for this.
 
+  [Raid engine]
+    - The prompt size that drives history compression and in-raid
+      compaction now includes prompt-cache reads and writes where the
+      provider counts them beside input_tokens (Anthropic). The
+      documentation of model.usage and the token ledger no longer claims
+      the cache counts are always part of input_tokens.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a

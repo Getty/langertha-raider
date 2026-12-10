@@ -2661,6 +2661,20 @@ sub _send_turn_f {
   return $self->_until_cancelled($engine->async_request_f($request));
 }
 
+# The size of the prompt a usage block reports: input_tokens, plus the cache
+# reads and writes where the wire counts them beside it instead of inside
+# (Anthropic; Langertha::Usage's input_includes_cache is false there, core
+# ADR 0031). With prompt caching nearly the whole prompt is a cache read, so
+# input_tokens alone would say a full window is almost empty (karr k219).
+# Where the flag is true or unknown the counts are already part of
+# input_tokens and are not added again.
+sub _usage_prompt_tokens {
+  my ( $self, $usage ) = @_;
+  my $includes = $usage->input_includes_cache;
+  return $usage->input_tokens unless defined $includes && !$includes;
+  return $usage->input_tokens + ( $usage->cached_tokens // 0 ) + ( $usage->cache_write_tokens // 0 );
+}
+
 # Parses the reply to the iteration's request (dying on a failed request),
 # runs the plugin_after_llm_response hook and records the prompt tokens for
 # auto-compression and, with Langfuse, the usage on $iter. Returns the body.
@@ -2684,8 +2698,8 @@ async sub _read_turn_f {
   # body reports no usage, but a Usage without a prompt count still has
   # input_tokens 0: treat 0 as not reported, so it never resets the count.
   my $usage = Langertha::Usage->from_raw($data);
-  $self->_last_prompt_tokens($usage->input_tokens)
-    if $usage && $usage->input_tokens > 0;
+  my $prompt_tokens = $usage ? $self->_usage_prompt_tokens($usage) : 0;
+  $self->_last_prompt_tokens($prompt_tokens) if $prompt_tokens > 0;
 
   # Extract usage for Langfuse
   $iter->{usage} = $state->{langfuse} && $usage ? {

@@ -617,8 +617,10 @@ own input is never a C<message> of the stream.
 =item C<model.usage> -- after every model request that reports tokens, and
 after a tool's own model call: C<purpose> (C<chat>, or C<web_fetch>),
 C<model>, C<input_tokens>, C<output_tokens> and, when the provider reports
-them, C<cache_read_tokens> and C<cache_write_tokens> (both part of
-C<input_tokens>).
+them, C<cache_read_tokens> and C<cache_write_tokens>. The counts are the
+provider's own: on the OpenAI-style wires the cache counts are part of
+C<input_tokens>, on the Anthropic wire they are counted beside it, so the
+whole prompt there is the sum of the three.
 
 =item C<todo.updated> -- the model changed its task list: C<todos>, the
 whole list, each item with C<content>, C<status> and the fields of its

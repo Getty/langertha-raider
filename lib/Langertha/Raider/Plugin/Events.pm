@@ -56,7 +56,10 @@ body of a skill, L<Langertha::Raider/TOOL RESULTS THAT ADD MESSAGES>).
 =item C<model.usage> -- after every model call of the raid that reports
 tokens: C<purpose> (C<chat>), C<model>, C<input_tokens>, C<output_tokens> and,
 when the provider reports them, C<cache_read_tokens> and
-C<cache_write_tokens> (both part of C<input_tokens>; ADR 0026).
+C<cache_write_tokens> (ADR 0026). The counts are the provider's own:
+on the OpenAI-style wires the cache counts are part of C<input_tokens>, on
+the Anthropic wire they are counted beside it, so the whole prompt there is
+the sum of the three.
 
 =back
 

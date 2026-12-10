@@ -3898,10 +3898,11 @@ sub _raider_plugins {
 Adds one model call to the token ledger of the application (ADR 0026):
 cumulative, per model, over every raider of it -- the main one, its
 subagents and a tool's own model calls. C<cache_read_tokens> and
-C<cache_write_tokens> are part of C<input_tokens> as the engine reports
-them. The C<model.usage> events of every raider's
-L<Langertha::Raider::Plugin::Events> and of C<web_fetch> reach it; a
-surface does not need to call it.
+C<cache_write_tokens> are kept as the provider counts them: part of
+C<input_tokens> on the OpenAI-style wires, beside it on the Anthropic wire
+(the whole prompt there is the sum of the three). The C<model.usage> events
+of every raider's L<Langertha::Raider::Plugin::Events> and of C<web_fetch>
+reach it; a surface does not need to call it.
 
 =cut
 
