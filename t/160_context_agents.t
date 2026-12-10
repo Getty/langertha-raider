@@ -324,19 +324,24 @@ subtest "the repository's own .claude/agents" => sub {
   skip_all 'no .claude/agents in this checkout' unless -d $dir;
   my $c = catalog(roots => [ { dir => "$dir", source => '.claude/agents' } ]);
   is([ $c->problems ], [], 'no problems');
-  my %want = (
-    'raider-worker' => [qw( getty-perl-core perl-ai-langertha raider-core getty-perl-moose perl-io-async-future
-                            perl-mcp kanban-issues-karr-ticket getty-perl-pod )],
-    'raider-test-writer' => [qw( getty-perl-core perl-ai-langertha raider-core perl-io-async-future perl-mcp
-                                 kanban-issues-karr-ticket )],
-    'raider-binary-worker' => [qw( raider-core raider-single-binary getty-perl-core kanban-issues-karr-ticket )],
-    'raider-release-manager' => [qw( raider-core getty-git-commit-style getty-git-usage getty-perl-release-author-getty
-                                     perl-release-dist-ini kanban-issues-karr-ticket )],
-  );
+  # What each agent file declares is read here straight from its frontmatter,
+  # independent of the catalogue under test, so a skill added to an agent does
+  # not turn this red; the catalogue must agree with the file. The floor below
+  # is what every raider agent must keep, so the check cannot pass on an
+  # empty or mangled list.
+  my @names = qw( raider-worker raider-test-writer raider-binary-worker raider-release-manager );
+  my @floor = qw( raider-core kanban-issues-karr-ticket );
+  my %want;
+  for my $name (@names) {
+    my ( $fm ) = path($dir, $name.'.md')->slurp_utf8 =~ /\A---\n(.*?)\n---\n/s;
+    $want{$name} = YAML::PP->new->load_string($fm)->{skills};
+  }
   for my $name (sort keys %want) {
     my $a = $c->find($name);
     ok($a, $name.' found') or next;
-    is($a->{skills}, $want{$name}, $name.': briefing.skills');
+    is($a->{skills}, $want{$name}, $name.': briefing.skills as the file declares them');
+    my %has = map { $_ => 1 } @{ $a->{skills} // [] };
+    is([ grep { !$has{$_} } @floor ], [], $name.': keeps '.join(', ', @floor));
     is($a->{tools}, undef, $name.': every tool');
     like($a->{description}, qr/\S/, $name.': description');
     like($a->{body}, qr/\AYou are the \Q$name\E/, $name.': body without frontmatter');
