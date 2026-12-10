@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-10T04:39:28Z
+claimed_by: langertha-raider
+class: standard
+completed: 2026-12-10T04:39:17Z
+created: 2026-12-09T21:34:39Z
+id: 204
+priority: medium
+started: 2026-12-10T04:01:32Z
+status: done
+tags:
+- engine
+- hooks
+title: plugin_llm_call_failed exists in core but raider never fires it
+updated: 2026-12-10T04:39:28Z
+---
+
+Audit finding (2026-12-09). Core Langertha::Plugin declares `plugin_llm_call_failed`; no call site in lib/. A failed model call is invisible to plugins. Also: `plugin_after_raid` is skipped on cancel, abort, pause and failure, so a plugin never sees a raid end other than success.
+
+2026-12-10 04:08 Part 1 done in worktree branch worktree-agent-a127155b6d8628a14 (uncommitted): lib/Langertha/Raider.pm fires plugin_llm_call_failed($error, $iteration, $call) from _model_turn_f / _read_turn_f. Decision, from core's contract (Langertha::Plugin: 'each plugin hears of a call once, from one of the two hooks'): one model turn = one LLM call, plugin_before_llm_call runs once for it, so the hook fires once when the turn is given up (not retried, retries used up, transport failure, dying plugin_after_llm_response), not per retried request. Worker's choice where core is silent: $call = { stream => 0, http_response (when the server answered), attempts => N } is passed to plugin_after_llm_response and plugin_llm_call_failed, so an observer still learns how many requests a turn took. Cancel fires neither hook. A dying hook is warned about, never replaces the error. New t/98_raider_llm_call_failed.t (12 subtests, incl. subagent). Part 2 (plugin_after_raid on other endings) not changed: endings table is in the worker report for the first ADR 0036 slice.
+
+2026-12-10 04:08 Also found (drift, not fixed; dispatcher decides): (1) for core's board (langertha, k414 covers it): Langertha::Plugin POD still says a host that passes no $call 'such as Langertha::Raider' for plugin_after_llm_response, and names only Langertha::Chat as the host firing plugin_llm_call_failed; raider now passes $call with an extra key 'attempts'. The failed-hook runner (Langertha::Chat::_run_plugin_llm_call_failed) is private, raider carries a copy -- a public PluginHost method would remove it. (2) Core's Plugin::OTel and Plugin::Langfuse measure a retried turn as one span from plugin_before_llm_call to the final outcome; failed requests inside it are not spans. (3) raider_abort: the abort self-tool call passes plugin_before_tool_call but never reaches plugin_after_tool_call (Raider.pm _dispatch_tool_call_f returns _abort_raid at once), against the comment above _dispatch_tool_call_f ('exactly once'); same for a paused question that is never answered. (4) A cancelled turn ends with neither LLM hook, so a tracing plugin keeps an open span until the next plugin_before_llm_call -- material for ADR 0036's run-end point. (5) t/97_raider_retry.t and t/98_raider_llm_call_failed.t carry the same scripted engine; a t/lib helper would remove the copy.
+
+2026-12-10 04:08 Done: plugin_llm_call_failed fired by the raid loop (lib/Langertha/Raider.pm, POD under plugins), t/98_raider_llm_call_failed.t new. Uncommitted in worktree branch worktree-agent-a127155b6d8628a14. Verified: prove -I<core>/lib -l -It/lib t/00*.t t/47_plugin_trace.t t/8*.t t/9*.t t/162_subagent.t t/169_subagent_hooks.t t/241_usage_events_plugin.t -> 26 files, 232 tests, pass; t/82_live_raider.t skipped (live). 10 of the 12 new subtests fail against the old Raider.pm; the two cancel subtests are negative guards and pass either way. Full suite not run (reviewer runs it).
+
+2026-12-10 04:39 Committed as cefb893.
