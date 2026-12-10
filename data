@@ -1,0 +1,21 @@
+---
+class: standard
+created: 2026-12-09T21:34:47Z
+id: 205
+priority: medium
+started: 2026-12-10T04:40:55Z
+status: review
+tags:
+- structure
+- subagent
+title: Subagent copies the raider wiring from Application::_build_raider
+updated: 2026-12-10T06:05:32Z
+---
+
+Audit finding (2026-12-09). lib/Langertha/Raider/Subagent.pm builds its own Langertha::Raider->new with the wiring copied from Application::_build_raider (plugins, _tool_gate, _tool_hook, async tools) and drives raid_f directly with its own hook firing and journal instead of run_prompt. Every change to the main wiring has to be made twice; a subagent drifts from the main run silently. One builder, one run path.
+
+2026-12-10 04:48 Done (uncommitted, worktree branch worktree-agent-a584c12d4f7830fcb): Application::_raider_args(%o) is the one place the constructor arguments of a raider are assembled; Application::_build_raider and Subagent::_build_raider both call it and pass only their differences (engine, mission, on_event, plugins, gate, hook, agent_tools, shell, on_iteration, own). No behaviour change, no existing test edited. New t/177_subagent_raider_args.t captures the real Langertha::Raider->new arguments of a main run and its subagent (Claude and native layout) and fails when one side gets an argument the other lacks, outside a named list (today: no_session_embeddings, main only). Verified: 27 targeted test files, 198 tests green against the core tree; mutation (one-sided argument) turns t/177 red. Not touched, as briefed: the run path (raid_f + own hook firing and journal in Subagent, ADR 0036 lifecycle slice), plugin list semantics for subagents (ADR 0036 left open), lib/Langertha/Raider.pm. Open questions: (1) no_session_embeddings is set for the main raider only (ADR 0028 names the application's raider; nothing says a subagent's should embed) - kept; (2) the CLI's Trace plugin wraps _raider_plugins, so only the main raider gets it - kept, falls under the open ADR 0036 question; (3) an argument added to _raider_args now reaches subagents too - k211's touch of the old _build_raider body lands there after the merge.
+
+2026-12-10 05:09 HANDOFF for the next session (2026-12-10): the refactor is finished and UNCOMMITTED in the worktree .claude/worktrees/agent-a584c12d4f7830fcb (branch worktree-agent-a584c12d4f7830fcb, based on 7dce4ec): Application.pm, Subagent.pm, new t/177_subagent_raider_args.t. It does NOT apply on top of k211 slice 1 — both rewrite _build_raider (k211 replaced the two context lines with _raider_context_args in both builders). Order: commit k211 first, then have a raider-worker redo the extraction on the new main (small: move the body into _raider_args as in the worktree diff, keeping k211's _raider_context_args line), reviewer runs the full suite, then commit. Not reviewed by the main agent yet.
+
+2026-12-10 06:05 Redone on main 7a0962f (k211 slice 1), uncommitted in worktree branch worktree-agent-a584c12d4f7830fcb: same extraction, _raider_args now also carries k211's _raider_context_args with the run's engine (the existing engine parameter) and _on_compact through _raider_retry_args. t/177 unchanged (both sides gained the same arguments); no other test edited. Targeted run: 29 files, 28 green; t/218_concurrent_reads.t subtest 4 failed in 3 of 10 runs (result c2 before result c1 of two concurrent main-run reads, host load about 40) - intermittent, needs the reviewer's check on unmodified main.
