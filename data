@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T03:33:26Z
+id: 224
+priority: low
+status: backlog
+tags:
+- engine
+- events
+title: 'model.usage carries no input_includes_cache: subagent token counts and trace
+  token stats under-report on Anthropic with caching'
+updated: 2026-12-10T03:33:26Z
+---
+
+Left open by k219 (3229dbb). The tracked prompt size is fixed, but the model.usage event has no input_includes_cache, so consumers that add up input themselves (Subagent subagent_tokens, Trace token_stats) leave out cached tokens on the Anthropic wire once prompt caching is on (k206). Display only. Adding the field is an additive change to a public stream format (ADR 0013/0034). Also: ADR 0026 states that cache counts are part of input_tokens — needs an addendum. And a question for core's board: whether Langfuse input should be the whole prompt on Anthropic.
