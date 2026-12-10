@@ -1,0 +1,29 @@
+---
+claimed_at: 2026-12-10T04:39:05Z
+claimed_by: langertha-raider
+class: standard
+completed: 2026-12-10T04:38:55Z
+created: 2026-12-09T21:34:56Z
+id: 206
+priority: high
+started: 2026-12-10T04:01:22Z
+status: done
+tags:
+- engine
+- claude-parity
+- cost
+title: 'Prompt caching: no cache_control breakpoints are sent'
+updated: 2026-12-10T04:39:05Z
+---
+
+Audit finding (2026-12-09). Zero hits for cache_control / prompt caching in lib/; cache read/write token counts are only reported in the usage ledger. With a system prompt, tool catalogue and growing history resent every iteration, this is the largest cost and latency gap to Claude Code on Anthropic models. Step 1: langertha-llm-advisor — what core supports today for Anthropic cache breakpoints (system, tools, last message) and for other providers. Step 2: a core card if support is missing (skill langertha-coordination). Step 3: raider places the breakpoints; depends on the system prompt being structured blocks rather than one string.
+
+Advisor 2026-12-10 — CORRECTION of this card: core does support prompt caching. Langertha::Role::PromptCache has prompt_cache / prompt_cache_ttl (5m|1h) / prompt_cache_key and sends Anthropic's automatic top-level cache_control (core ADR 0009); cache_control on a tool hash and on message content blocks passes through unchanged. Raider simply never sets it. Plan: (1) fix context-size accounting first (k218), (2) set prompt_cache on the engine, gated on supports('prompt_cache'), (3) explicit cache_control on the last formatted tool so tools+system stay cached when compaction rewrites the message prefix, (4) keep the mission free of timestamps and the tool order stable, (5) consider 1h TTL for sessions waiting on a person. Anthropic: max 4 breakpoints, order tools -> system -> messages, 20-block lookback, min length 512-4096 tokens by model; changing tools breaks everything, changing effort/thinking breaks the message cache. System prompt as blocks is NOT supported through role=system messages in core (strings are joined). No core change needed to start; per-request controls on build_tool_chat_request are an undocumented handshake (core card filed).
+
+Fix of the note above: the context-size accounting card is k219, not k218.
+
+2026-12-10 04:08 Worker: implemented in the tree (uncommitted). EngineResolver: prompt_cache / prompt_cache_ttl from -o then the config file; default on only when the engine class isa Langertha::Engine::Anthropic (the shims extend AnthropicBase, not Anthropic); a default that the engine does not support is dropped. Langertha::Raider: _format_tools puts the engine's own cache_control (prompt_cache_kwargs, ttl included) on a copy of the last formatted tool when tool_wire_format is anthropic. config explain always lists prompt_cache. New t/59_prompt_cache.t; targeted tests running.
+
+2026-12-10 04:11 Done, uncommitted in the main checkout: prompt caching on by default for the anthropic engine (class isa Langertha::Engine::Anthropic and supports('prompt_cache')), off by default for the Anthropic-wire shims and --provider endpoints, prompt_cache / prompt_cache_ttl (5m|1h) via -o and the config file, a cache breakpoint on a copy of the last formatted tool (Langertha::Raider::_format_tools), subagent engines included, prompt_cache always in config explain. Files: lib/Langertha/Raider.pm, Raider/EngineResolver.pm, Raider/Application.pm, Raider/CLI/Main.pm, bin/raider, README.md, new t/59_prompt_cache.t (untracked: needs git add). Verified: t/59_prompt_cache.t fails with each of three code removals and passes with the code; 39 targeted test files, 419 tests, all pass against ../langertha/lib. Full suite not run (reviewer's). Open: Bedrock has no engine in core or raider, nothing to gate; a --provider endpoint that is Anthropic itself is built as AnthropicBase and so stays off until prompt_cache is set; the binary carries no new module.
+
+2026-12-10 04:39 Committed as 25abc4a. The needs link to langertha#456 is obsolete: this work uses no per-request controls.
