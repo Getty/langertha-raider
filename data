@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-10T04:12:19Z
+id: 228
+priority: low
+status: backlog
+tags:
+- hooks
+- engine
+title: raider_abort passes plugin_before_tool_call but never plugin_after_tool_call
+updated: 2026-12-10T04:12:19Z
+---
+
+Noted during k204. The raider_abort self-tool call runs plugin_before_tool_call and never reaches plugin_after_tool_call, against the comment above _dispatch_tool_call_f ("exactly once") and core's wording that only a skipped call misses the hook. Similar: a question/pause self-tool gets its plugin_after_tool_call only on respond_f, never if it is not answered. Not unambiguous enough to fix without a decision; belongs with the run-end point of ADR 0036 (k212). The full table of what a plugin sees per raid ending is in the notes of k204.
