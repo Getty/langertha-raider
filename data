@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-10T02:26:59Z
+claimed_by: raider-worker
+class: standard
+completed: 2026-12-10T02:26:59Z
+created: 2026-12-09T22:58:43Z
+id: 207
+priority: medium
+started: 2026-12-10T01:46:14Z
+status: done
+tags:
+- engine
+- claude-parity
+title: Run consecutive read-only tool calls concurrently
+updated: 2026-12-10T02:26:59Z
+---
+
+Decided in the grilling of 2026-12-09. Today only agent and shell async tools are registered as `concurrent` in `async_tools`; read_file, grep, glob, list_files and the web tools run strictly one after another in model order. Claude Code runs consecutive read-only calls together. The mechanism exists (Future->wait_all, results pushed in call order) — register the read-only stock tools. Check: permission gate and PreToolUse still fire per call; a write tool between reads still splits the group.
+
+2026-12-10 01:54 Engine: an async_tools entry may now be { concurrent => 1 } without code (the source's own call_tool, only groupable). Application registers read_file, list_files, glob, grep, web_search, web_fetch that way for its own stock clients (applies), Subagent takes the same hash. Verification needed a detour: the perl on this machine lacks four required cpanfile modules (HTML::TreeBuilder, IO::Prompt::Tiny, Net::Async::WebSearch, Schedule::Cron), so Application does not load and neither t/216 nor the new t/218 runs as is; they are installed into a throwaway local lib appended to PERL5LIB for the runs, the shared perl5 stays untouched.
+
+2026-12-10 02:10 Also found (not changed): t/160_context_agents.t test 11 is red on main independent of this card - the agent files gained langertha-coordination in briefing.skills (k202), the test's expected lists did not. No ADR records the k207 decision; ADR 0027 section 9 still names agent as the only concurrent tool. The stock tools' bodies block (in-process MCP code, web tools in a nested loop->await), so a group shares only the waits of hooks/plugins/gate; real overlap of web or rg I/O needs Future-returning tools. This machine's perl lacks HTML::TreeBuilder, IO::Prompt::Tiny, Net::Async::WebSearch, Schedule::Cron (cpanfile requires; WebSearch 0.004 is not on CPAN, 0.003 is).
+
+2026-12-10 02:10 Done: read_file, list_files, glob, grep, web_search, web_fetch are concurrent entries of async_tools (no handler, applies = raider's own stock clients) in the main raider and the subagent; Langertha::Raider accepts { concurrent => 1 } without code. New t/218_concurrent_reads.t (7 subtests, fails on the old lib, passes now); t/216 group-split test uses write_file instead of list_files. Full run prove -I../langertha/lib -Ilib -It/lib -r t with four missing required modules from a throwaway local lib: 238 files, 2081 tests, one failure t/160 test 11 (unrelated, see note), skipped t/168, t/82, t/live/10, t/live/20. Tree uncommitted, t/218 staged.
+
+2026-12-10 02:26 Committed in 54e7333
