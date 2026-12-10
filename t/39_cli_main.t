@@ -69,7 +69,7 @@ subtest 'Runner: human and machine' => sub {
   my $runner = Langertha::Raider::CLI::Runner->new(app => $app,
     output => Langertha::Raider::CLI::Output->new(out => $fh, color => 0));
   ok($runner->run_prompt('hi'), 'finished');
-  like($read->(), qr/\Aanswer to hi\n\d+s \| history 0 msgs, 0\/40000 tok \(0%\)\n\z/, 'answer and status line');
+  like($read->(), qr/\Aanswer to hi\n\d+s \| history 0 msgs, 0\/48000 tok \(0%\)\n\z/, 'answer and status line');
   ok($runner->run_prompt(''), 'empty prompt runs nothing');
   is($app->calls, ['hi'], 'one run');
 

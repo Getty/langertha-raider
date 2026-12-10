@@ -72,6 +72,33 @@ Decided by the slice that builds it, recorded as an addendum:
 - **Whether the fallback is lowered** for a session after a `context_exceeded` on a model
   with an unknown window.
 
+## Addendum — slice 1 (k211, 2026-12-10)
+
+Choices of the worker who built sections 1, 2 and 4; not maintainer decisions.
+
+- **The rate-limit cap** is `max_context_tokens_cap`: a raider key of the config file
+  (top level, `default:` or an engine section, like any other; `-o
+  max_context_tokens_cap=`) and a constructor argument of the application. It sits
+  next to `max_context_tokens`, which is read from the same places and is the explicit
+  budget. A value that is no positive integer is ignored and listed by `config explain`.
+- **The threshold** stays 0.7.
+- **The model's window** is asked for in one place, `Application::_model_context_window`.
+  Until `langertha#453` it knows one public source: an engine that was told its
+  `context_size` (`Langertha::Role::ContextSize`). The provider manifest carries no
+  window.
+- **The fallback is not lowered** after a `context_exceeded`. The safety net runs again
+  on every later turn that is refused, each costing one refused request. Lowering needs
+  a number, and the only ones at hand are raider's estimate of the refused request and
+  the provider's count of the last accepted one; which to use is left to the slice that
+  has the bench. Still open.
+- **What compact-and-retry does:** it aims at half of the conversation's estimated
+  size — nothing says by how much the request was too long. The oldest tool exchanges of
+  the running raid go first, as in-loop compaction drops them (ADR 0038 replaces that);
+  when that is not enough, the history from before the raid is summarised with the
+  prompt there is and replaces those messages in the request. With nothing to compact
+  the run ends at once. The event is `context.compacted` (`reason`, `dropped`,
+  `summarized`, `tokens`), not journaled.
+
 ## Consequences
 
 - With a known window, a session keeps far more in context and costs more per call. That is

@@ -818,6 +818,14 @@ first backoff in seconds and the longest wait. Default to the raider's own
 (seconds), C<kind> (the L<Langertha::Error/kind>) and, when the provider
 answered, C<status>.
 
+A model request the provider refuses as too long for the model is compacted
+and sent again once (L<Langertha::Raider/A CONVERSATION TOO LONG FOR THE
+MODEL>). That is the event C<context.compacted> of the run: C<reason>
+(C<context_exceeded>), C<dropped> (the tool messages dropped from the
+conversation), C<summarized> (C<1> when the history from before the run
+was summarised, else C<0>) and C<tokens> (about how many tokens went,
+estimated).
+
 =cut
 
 has max_retries => (
@@ -2516,18 +2524,179 @@ sub redetect_packs {
 
 =attr max_context_tokens
 
-Trigger history auto-compression once the last prompt exceeds
-C<context_compress_threshold * max_context_tokens>. Defaults to 40_000, which
-keeps the running session comfortably under typical per-minute rate limits
-(Anthropic org default: 50k input tokens/min on Haiku).
+    my $app = Langertha::Raider::Application->new(max_context_tokens => 120_000);
+    my $budget = $app->max_context_tokens;
+
+The context budget of the main run, in tokens: once the last prompt
+exceeds C<context_compress_threshold * max_context_tokens>, the history is
+compacted (L<Langertha::Raider/max_context_tokens>). It comes from (ADR
+0037):
+
+=over
+
+=item * the value given here, or C<max_context_tokens> of the configuration
+(or C<-o max_context_tokens=>), a positive integer;
+
+=item * else the context window known for the model
+(L</context_budget>);
+
+=item * else L</fallback_context_tokens>, C<48_000>.
+
+=back
+
+and is never more than L</max_context_tokens_cap> when that is set. A
+subagent gets the same, for its own model. A value in the configuration
+that does not fit is ignored, and C<config explain> lists it under
+C<ignored>. Reading it builds the engine when no value is set.
+
+=attr max_context_tokens_cap
+
+    my $app = Langertha::Raider::Application->new(max_context_tokens_cap => 40_000);
+
+Optional, off by default: an upper limit for the context budget whatever
+it comes from, for a provider that limits the input tokens per minute (a
+session that sends 150k tokens per request does not fit under a limit of
+50k a minute). From the constructor, else C<max_context_tokens_cap> of the
+configuration (or C<-o max_context_tokens_cap=>), a positive integer. The
+effective budget is the smaller of the two; a cap above the budget changes
+nothing. Undef when not set.
+
+=attr fallback_context_tokens
+
+The context budget for a model whose context window is not known:
+C<48_000> (ADR 0037).
+
+=method context_budget
+
+    my $budget = $app->context_budget($engine);
+    # { tokens => 48000, source => 'fallback', uncapped => 48000, capped => 0 }
+
+The context budget of a raider that runs on C<$engine>, and where it comes
+from (L</max_context_tokens>): C<tokens>, the effective budget; C<source>,
+C<explicit> (the constructor or the configuration), C<model> (the model's
+context window) or C<fallback>; C<uncapped>, the budget before
+L</max_context_tokens_cap>; C<capped>, true when the cap made it smaller;
+C<cap>, the cap, when one is set; and C<detail>, with the source C<model>,
+what knew the window. Without C<$engine> the model's window counts as
+unknown.
+
+The context window of a model is known only where the engine was told the
+size of the window it asks its server for
+(L<Langertha::Role::ContextSize/context_size>: Ollama and LM Studio on
+their native API). Langertha has no lookup for the others yet
+(C<langertha#453>), so they get the fallback.
 
 =cut
 
-has max_context_tokens => (
-  is      => 'ro',
-  isa     => 'Int',
-  default => 40_000,
+has _given_max_context_tokens => (
+  is        => 'ro',
+  isa       => 'Int',
+  init_arg  => 'max_context_tokens',
+  predicate => '_has_given_max_context_tokens',
 );
+
+has _given_max_context_tokens_cap => (
+  is        => 'ro',
+  isa       => 'Int',
+  init_arg  => 'max_context_tokens_cap',
+  predicate => '_has_given_max_context_tokens_cap',
+);
+
+has max_context_tokens => (
+  is       => 'ro',
+  isa      => 'Int',
+  init_arg => undef,
+  lazy     => 1,
+  builder  => '_build_max_context_tokens',
+);
+
+sub _build_max_context_tokens { $_[0]->context_budget($_[0]->_engine)->{tokens} }
+
+sub max_context_tokens_cap {
+  my ($self) = @_;
+  my $cap = $self->_context_budget_settings->{max_context_tokens_cap};
+  return $cap ? $cap->{value} : undef;
+}
+
+sub fallback_context_tokens { 48_000 }
+
+# What sets the context budget and its cap: { max_context_tokens => { value,
+# source }, max_context_tokens_cap => { value, source }, ignored => [ { key,
+# reason }, ... ] } -- a key is present only when set, source is 'argument'
+# (the constructor) or 'config' (the config file or -o); ignored lists the
+# configuration values that did not fit.
+sub _context_budget_settings {
+  my ($self) = @_;
+  my $yml = $self->_load_yml_options;
+  my ( %set, @ignored );
+  for my $key (qw( max_context_tokens max_context_tokens_cap )) {
+    my ( $given, $has ) = ( '_given_'.$key, '_has_given_'.$key );
+    if ($self->$has) {
+      $set{$key} = { value => $self->$given, source => 'argument' };
+      next;
+    }
+    my $value = $yml->{$key};
+    next unless defined $value;
+    if (!ref $value && $value =~ /\A\d+\z/ && $value > 0) {
+      $set{$key} = { value => 0 + $value, source => 'config' };
+      next;
+    }
+    push @ignored, { key => $key, reason => 'not a positive integer' };
+  }
+  return { %set, ignored => \@ignored };
+}
+
+sub context_budget {
+  my ( $self, $engine ) = @_;
+  my $set = $self->_context_budget_settings;
+  my ( $window, $detail ) = $set->{max_context_tokens} || !$engine ? () : $self->_model_context_window($engine);
+  my ( $tokens, $source ) = $set->{max_context_tokens} ? ( $set->{max_context_tokens}{value}, 'explicit' )
+    : defined $window ? ( $window, 'model' )
+    : ( $self->fallback_context_tokens, 'fallback' );
+  my $cap = $set->{max_context_tokens_cap};
+  my $capped = $cap && $cap->{value} < $tokens ? 1 : 0;
+  return {
+    tokens   => $capped ? $cap->{value} : $tokens,
+    source   => $source,
+    uncapped => $tokens,
+    capped   => $capped,
+    ( $cap ? ( cap => $cap->{value} ) : () ),
+    ( defined $detail ? ( detail => $detail ) : () ),
+  };
+}
+
+#### THE SEAM FOR THE MODEL'S CONTEXT WINDOW (ADR 0037 section 1, k211)
+#
+# The context window of the model $engine runs, in tokens, and what knew it:
+# ( $tokens, $detail ) -- or nothing when it is not known. Never a guess.
+#
+# Langertha has no public lookup for it yet (langertha#453: from the
+# provider's model listing, the provider manifest or an engine attribute).
+# When it has one, it is asked HERE and nowhere else; everything above
+# already handles both answers. Until then the one public source there is:
+# an engine that is told the window it asks its server for
+# (Langertha::Role::ContextSize, composed by Ollama and LMStudio on their
+# native API; get_context_size is undef when nothing was set). Nothing
+# private of core is read: the provider manifest of --provider carries no
+# window (Langertha::Manifest::Model has id, endpoint_ref and capabilities),
+# and models.*.context_window of Langertha::Config::Engine is parsed but has
+# no reader on the engine.
+sub _model_context_window {
+  my ( $self, $engine ) = @_;
+  my $size = $engine->can('get_context_size') ? $engine->get_context_size : undef;
+  return ( $size, 'engine context_size' ) if defined $size && $size > 0;
+  return;
+}
+
+# The context settings of a raider of the application on $engine (the main
+# one, a subagent's), as constructor arguments.
+sub _raider_context_args {
+  my ( $self, $engine ) = @_;
+  return (
+    max_context_tokens         => $self->context_budget($engine)->{tokens},
+    context_compress_threshold => $self->context_compress_threshold,
+  );
+}
 
 =attr context_compress_threshold
 
@@ -4196,7 +4365,8 @@ sub run_plugins {
 
 # The retry settings of a raider of the application (the main one, a
 # subagent's), as constructor arguments: every retry of a model request goes
-# to $on_event as the event model.retry.
+# to $on_event as the event model.retry, and a compaction after the provider
+# refused a request as too long as the event context.compacted.
 sub _raider_retry_args {
   my ($self, $on_event) = @_;
   return (
@@ -4206,6 +4376,10 @@ sub _raider_retry_args {
     _on_retry        => sub {
       my ( $raider, %retry ) = @_;
       $on_event->('model.retry', %retry, wait => 0 + sprintf('%.3f', $retry{wait}));
+    },
+    _on_compact      => sub {
+      my ( $raider, %compaction ) = @_;
+      $on_event->('context.compacted', %compaction);
     },
   );
 }
@@ -4228,8 +4402,7 @@ sub _build_raider {
     mission                    => $self->mission,
     max_iterations             => $self->max_iterations,
     $self->_raider_retry_args(sub { $app->event(@_) if $app }),
-    max_context_tokens         => $self->max_context_tokens,
-    context_compress_threshold => $self->context_compress_threshold,
+    $self->_raider_context_args($self->_engine),
     (@plugins ? (plugins => \@plugins) : ()),
     on_iteration               => sub { $app ? [ $app->_take_main_messages ] : undef },
   );
@@ -4964,7 +5137,8 @@ L</mission_source> and the pack sources. The keys are C<engine>,
 C<model>, C<api_key>, C<engine_options>, C<engine_options packs>,
 C<pack_names>, C<no_pack_names>, C<perl>, C<detect>, C<no_detect>,
 C<bare>, C<mission>, C<claude>, C<cli_skill_sources>, C<permission_mode>,
-C<skip_permissions>, C<reasoning_effort> and C<session_effort> (the level
+C<skip_permissions>, C<max_context_tokens>, C<max_context_tokens_cap>,
+C<reasoning_effort> and C<session_effort> (the level
 of L</set_reasoning_effort>). A surface names its own
 way of setting them in L</source_labels>; without, the label is the key.
 
@@ -4997,7 +5171,9 @@ F<~/.raider/config.yml> (C<home>, C<home default:>, C<home openai:>), an
 environment variable (C<env OPENAI_API_KEY>) or C<default>. A value merged
 from both files (C<no_detect>, C<detect>) names the home layer in
 C<merged_with>. API key values
-are never included. Builds no engine. C<file> is the config file in use and
+are never included. Does not build the engine of the run (only a throwaway
+one without tools, to ask it for the model's context window, and only when
+no C<max_context_tokens> is set). C<file> is the config file in use and
 C<ignored_files> the config files next to it that are not loaded
 (L<Langertha::Raider::Config/ignored_files>); C<home_file> is the home
 file, present only when it is loaded.
@@ -5010,6 +5186,15 @@ named as C<.claude/settings.json effortLevel>.
 C<prompt_cache> is always among C<values>: as written where C<-o> or the
 config file sets it, else C<on> or C<off> with the source C<default>
 (L</prompt_cache>).
+
+C<max_context_tokens> is always among C<values> too: the context budget
+before the cap, with the constructor argument or the config layer that
+sets it, else the source C<model (...)> (the model's context window, and
+what knew it) or C<default> (L</fallback_context_tokens>);
+C<max_context_tokens_cap> is among them when set. C<context_budget> is
+L</context_budget> for the main engine: the effective budget, whether it
+is C<explicit>, the C<model>'s or the C<fallback>, and whether the cap
+made it smaller.
 
 C<detection> says whether pack detection runs (C<on>, or C<off> with what
 switched it off) and C<packs> is the
@@ -5154,6 +5339,22 @@ sub explain_config {
     $fallback{$name} = [ $source->{source}, $source->{value} ];
     $no_candidates{$name} = 1 unless $source->{source} eq 'config';
   }
+  # max_context_tokens always listed as well: the budget before the cap, from
+  # the constructor or the config, else the model's window or the fallback.
+  # The cap only when set.
+  my $context = $self->_context_budget_settings;
+  push @ignored, @{ $context->{ignored} };
+  my $budget = $self->context_budget( $context->{max_context_tokens} ? undef : $self->_context_window_engine );
+  for my $name (qw( max_context_tokens max_context_tokens_cap )) {
+    my $set = $context->{$name};
+    $flag{$name} = [ $self->source_label($name), $set->{value} ] if $set && $set->{source} eq 'argument';
+    $set ? ( $key{$name} = 1 ) : delete $key{$name};
+  }
+  unless ($context->{max_context_tokens}) {
+    $key{max_context_tokens} = $no_candidates{max_context_tokens} = 1;
+    $fallback{max_context_tokens} = [
+      $budget->{source} eq 'model' ? 'model ('.$budget->{detail}.')' : 'default', $budget->{uncapped} ];
+  }
   # prompt_cache always listed too: what the engine class gets by default.
   $key{prompt_cache} = 1;
   $fallback{prompt_cache} = [ 'default', $self->engine_resolver->prompt_cache_default ? 'on' : 'off' ];
@@ -5193,6 +5394,7 @@ sub explain_config {
     ( $report->{project_tools}
       ? ( project_tools => { %{ $report->{project_tools} }, tools => $self->_project_tools_report($report->{project_tools}) } )
       : () ),
+    context_budget => $budget,
     detection     => $detecting ? 'on' : 'off ('.$why.')',
     instructions  => $self->mission_source,
     bare          => $self->bare ? 1 : 0,
@@ -5270,6 +5472,15 @@ sub _yml_source { $_[0]->config->layer_label($_[1]) }
 # One explain entry from candidates [ source, value, shadowed,
 # merged_with ], highest priority first; the fallback counts only when no
 # candidate is set.
+# The engine explain_config asks for the model's context window: the run's
+# when it is built, else a throwaway one without tools; nothing when none
+# can be built (no API key).
+sub _context_window_engine {
+  my ($self) = @_;
+  return $self->_engine if $self->_has_engine;
+  return eval { $self->engine_resolver->build_engine };
+}
+
 sub _explain_entry {
   my ($self, $key, $applies_to, $candidates, $fallback) = @_;
   my @have = grep { defined } @$candidates;

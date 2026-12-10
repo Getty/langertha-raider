@@ -180,7 +180,9 @@ C<project_tools>, each of its selectors (matched or not, and why) and each
 tool name with the selectors granting it, the packs requesting it and
 whether raider knows it -- information only; and, when the home file has
 stored provider aliases (C<providers:>), each with origin, auth types,
-credential variable name and whether an internal address is allowed.
+credential variable name and whether an internal address is allowed. After
+the settings comes the context budget of the main run with where it comes
+from (L</context_budget_reason>).
 
 =cut
 
@@ -221,6 +223,10 @@ sub config_report {
   }
   for my $ign (@{ $report->{ignored} }) {
     $self->emit('  ', $self->c(warn => 'ignored '.$ign->{key}.': '.$ign->{reason}), "\n");
+  }
+  if (my $budget = $report->{context_budget}) {
+    $self->emit($self->c(meta => 'context budget: '), $budget->{tokens}.' tokens',
+      '  ', $self->c(meta => '('.$self->context_budget_reason($budget).')'), "\n");
   }
   if (my $packs = $report->{packs}) {
     $self->emit($self->c(meta => 'packs:  '), $self->c(meta => '(detection '.$report->{detection}.')'), "\n");
@@ -526,6 +532,29 @@ sub migrate_done {
       $self->c(meta => ' (backup '.$s->{backup_label}.')'), "\n");
   }
   return;
+}
+
+=method context_budget_reason
+
+    my $text = $out->context_budget_reason($budget);
+    # fallback: the context window of the model is not known
+    # max_context_tokens_cap; without it 200000, explicit
+
+Where a L<Langertha::Raider::Application/context_budget> comes from:
+C<explicit>, C<model: WHAT KNEW IT> or the fallback, or -- when the cap made
+it smaller -- C<max_context_tokens_cap>, with the budget it would be
+without and where that comes from.
+
+=cut
+
+sub context_budget_reason {
+  my ( $self, $budget ) = @_;
+  my $source = $budget->{source} eq 'model' ? 'model: '.$budget->{detail}
+    : $budget->{source} eq 'fallback' ? 'fallback: the context window of the model is not known'
+    : $budget->{source};
+  return $budget->{capped}
+    ? 'max_context_tokens_cap; without it '.$budget->{uncapped}.', '.$source
+    : $source;
 }
 
 =method pack_reason

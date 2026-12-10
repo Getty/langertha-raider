@@ -280,7 +280,8 @@ the machine stream (L<Langertha::Raider::CLI::Machine/event>), except the
 user's own input -- a stream C<message> is the agent's (ADR 0013).
 Without a machine stream, a C<hook.message> (a hook's C<systemMessage>,
 error or stop, ADR 0022) is printed as a meta line, and so is a
-C<model.retry> (L</retry_text>). Outside a run it does nothing.
+C<model.retry> (L</retry_text>) and a C<context.compacted>
+(L</compacted_text>). Outside a run it does nothing.
 
 =method retry_text
 
@@ -304,6 +305,28 @@ sub retry_text {
     $why, 0 + sprintf('%.1f', $retry{wait} // 0), ( $retry{attempt} // 0 ) + 1, $retry{max_attempts} // 0);
 }
 
+=method compacted_text
+
+    $runner->compacted_text(reason => 'context_exceeded', dropped => 12, summarized => 1, tokens => 61000);
+    # conversation too long for the model: dropped 12 tool messages, summarized the history (~61000 tokens), sending again
+
+The line that tells the person the conversation was compacted because the
+provider refused it as too long, from the payload of a C<context.compacted>
+event.
+
+=cut
+
+sub compacted_text {
+  my ( $self, %compaction ) = @_;
+  my $dropped = $compaction{dropped} // 0;
+  my @did = (
+    ( $dropped ? 'dropped '.$dropped.' tool message'.( $dropped == 1 ? '' : 's' ) : () ),
+    ( $compaction{summarized} ? 'summarized the history' : () ),
+  );
+  return 'conversation too long for the model: '.join(', ', @did)
+    .' (~'.( $compaction{tokens} // 0 ).' tokens), sending again';
+}
+
 sub event {
   my ( $self, $type, %payload ) = @_;
   my $current = $self->_current or return;
@@ -315,6 +338,11 @@ sub event {
   # A model request is being retried: the person sees why the run waits.
   if ($type eq 'model.retry' && !$current->{machine}) {
     $self->output->say_meta($self->retry_text(%payload));
+    return;
+  }
+  # The conversation was too long for the model and was compacted.
+  if ($type eq 'context.compacted' && !$current->{machine}) {
+    $self->output->say_meta($self->compacted_text(%payload));
     return;
   }
   my $machine = $current->{machine} or return;

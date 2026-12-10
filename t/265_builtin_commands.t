@@ -285,7 +285,7 @@ subtest '/context: the parts and a total' => sub {
   my $parts = 0;
   $parts += $_ for $out =~ /^    .+?\s+~(\d+)$/mg;
   is($parts, $n{'system prompt'}, 'the system prompt parts add up');
-  like($out, qr/^  budget: 40000 tokens \(max_context_tokens\); history compacted above ~28000 \(70%\)$/m, 'the budget');
+  like($out, qr/^  budget: 48000 tokens \(max_context_tokens\); history compacted above ~33600 \(70%\)$/m, 'the budget');
 };
 
 subtest '/context lists the native instructions file and the skill listing' => sub {

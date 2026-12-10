@@ -82,6 +82,25 @@ Revision history for Langertha-Raider
       { concurrent => 1 } without a handler for this.
 
   [Raid engine]
+    - The context budget is no longer a fixed 40000 tokens: it is
+      max_context_tokens (constructor, max_context_tokens: in the config
+      file, -o max_context_tokens=), else the model's context window where
+      it is known (for now an engine told its context_size), else 48000.
+      Langertha::Raider::Application's max_context_tokens default changes
+      accordingly; Langertha::Raider's attributes are unchanged.
+
+    - New optional max_context_tokens_cap (config file, -o, constructor): an
+      upper limit for the budget, for providers with a per-minute input
+      token limit. Off by default.
+
+    - raider config explain shows the context budget and where it comes
+      from.
+
+    - A model request the provider refuses as too long (context_exceeded) is
+      compacted and sent again once per turn; a second refusal ends the
+      run. New stream event context.compacted (reason, dropped, summarized,
+      tokens).
+
     - The prompt size that drives history compression and in-raid
       compaction now includes prompt-cache reads and writes where the
       provider counts them beside input_tokens (Anthropic). The

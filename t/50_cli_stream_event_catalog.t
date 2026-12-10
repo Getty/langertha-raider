@@ -41,9 +41,28 @@ package My::CLI {
   has '+retry_base_delay'      => ( default => 0 );
   sub BUILD { $LAST = $_[0] }
   sub mock_engine { $_[0]->_engine }
-  sub _build_engine { Test::Raider::SlowAI::App::_build_engine(@_) }
+  sub _build_engine {
+    my $engine = Test::Raider::SlowAI::App::_build_engine(@_);
+    Moose::Util::apply_all_roles( $engine, 'My::CodedErrors' );
+    return $engine;
+  }
   sub build_subagent_engine { Test::Raider::SlowAI::App::build_subagent_engine(@_) }
   __PACKAGE__->meta->make_immutable;
+}
+
+# A scripted error of the virtual engine has a plain text body, which core
+# classifies by its status alone. A 400 gets the JSON body OpenAI sends for
+# a prompt over the window here, so that it is a context_exceeded
+# (context.compacted).
+package My::CodedErrors {
+  use Moose::Role;
+  around virtual_reply => sub {
+    my ( $orig, $self, @args ) = @_;
+    my $reply = $self->$orig(@args);
+    $reply->{content} = { error => { message => $reply->{content}, type => 'invalid_request_error',
+      code => 'context_length_exceeded' } } if $reply->{code} == 400 && !ref $reply->{content};
+    return $reply;
+  };
 }
 
 package My::Main {
@@ -332,6 +351,53 @@ subtest 'model.retry' => sub {
   like( $out, qr/made it/, 'then the answer' );
 };
 
+subtest 'context.compacted' => sub {
+  # The provider refuses the third request as too long (k211, ADR 0037).
+  my @script = (
+    { tool_calls => [ [ read_file => { path => 'missing.txt' } ] ] },
+    { tool_calls => [ [ read_file => { path => 'missing.txt' } ] ] },
+    { error => [ 400, 'This model\'s maximum context length is 10 tokens.' ] },
+    { text => 'made it' },
+  );
+  my ( $exit, $events ) = stream( root(), \@script, '--dangerously-skip-permissions' );
+  is( $exit, 0, 'exits 0: the request sent again answered' );
+  is( [ of_type( $events, 'context.compacted' ) ], [
+    { version => 1, type => 'context.compacted', seq => D(), time => D(),
+      reason => 'context_exceeded', dropped => 2, summarized => 0, tokens => D() },
+  ], 'context.compacted: reason, dropped, summarized, tokens' );
+  is( [ of_type( $events, 'model.retry' ) ], [], 'not a model.retry' );
+  like( [ of_type( $events, 'run.state' ) ], [ { state => 'running' }, { state => 'completed' } ],
+    'the run stays running' );
+  like( $events->[-1], { type => 'run.finished', status => 'completed', response => 'made it' }, 'and completes' );
+  ok( !( grep { $json->decode($_)->{type} eq 'context.compacted' } path( $events->[-1]{session}{path} )->lines_raw ),
+    'the journal does not record it' );
+
+  # Refused again: the run fails with the provider's error.
+  my ( $failed, $failed_events ) = stream( root(),
+    [ @script[ 0 .. 2 ], { error => [ 400, 'This model\'s maximum context length is 10 tokens.' ] } ],
+    '--dangerously-skip-permissions' );
+  isnt( $failed, 0, 'a second refusal: not 0' );
+  is( scalar( () = of_type( $failed_events, 'context.compacted' ) ), 1, 'compacted once' );
+  like( $failed_events->[-1], { type => 'run.finished', status => 'failed', reason => 'engine_error' },
+    'the run ends failed, reason engine_error' );
+
+  # Without a machine stream the person reads what happened.
+  local @My::CLI::SCRIPT = @script;
+  my ( $out, $err ) = ( '', '' );
+  open my $ofh, '>', \$out or die $!;
+  open my $efh, '>', \$err or die $!;
+  open my $in, '<', \'' or die $!;
+  My::Main->new(
+    output => Langertha::Raider::CLI::Output->new( out => $ofh, color => 0 ),
+    err    => $efh,
+    in     => $in,
+  )->run( '-r', ''.root(), '-e', 'openai', '-k', 'mock', '--no-trace', '--no-session',
+    '--dangerously-skip-permissions', '-p', 'go' );
+  like( $out, qr/conversation too long for the model: dropped 2 tool messages \(~\d+ tokens\), sending again/,
+    'conversation too long for the model: dropped N tool messages' );
+  like( $out, qr/made it/, 'then the answer' );
+};
+
 subtest 'worktree.entered, worktree.exited' => sub {
   skip_all 'needs git' unless have_git();
   my $repo = git_repo( 'a.txt' => "a\n" );
@@ -352,7 +418,7 @@ my $pod = path($FindBin::Bin)->parent->child( 'bin', 'raider' )->slurp_utf8;
 my ($machine) = $pod =~ /^=head2 Streams\n(.*?)^=head2 Versions/ms;
 my @documented = $machine =~ /^=item C<([a-z_]+\.[a-z_.]+|message)>/mg;
 is( [ sort @documented ], [ sort qw(
-  run.started run.state tool.call tool.result message model.usage model.retry todo.updated
+  run.started run.state tool.call tool.result message model.usage model.retry context.compacted todo.updated
   permission.asked permission.granted permission.denied permission.mode hook.ran hook.message
   mcp.server mcp.tools_changed agent.started agent.finished agent.warning
   worktree.entered worktree.exited run.finished

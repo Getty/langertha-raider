@@ -309,7 +309,11 @@ Two kinds of keys live in the file:
 - **Raider's own keys** — `engine`, `perl`, `packs`, `skills`, `detect`,
   `no_detect`, `preferred_lib_target`, `web_fetch_model` (the model that answers
   `web_fetch` prompts), `project_tools` (home file only),
-  `max_agent_depth`, `agent_models` (subagents, ADR 0020) — configure
+  `max_agent_depth`, `agent_models` (subagents, ADR 0020),
+  `max_context_tokens` and `max_context_tokens_cap` (the context budget: the
+  explicit value, else the model's context window where it is known, else
+  48000 tokens; the cap is an optional upper limit for a provider with a
+  per-minute input limit, ADR 0037) — configure
   raider itself and never reach the engine. `skills` is merged across layers instead
   of replaced.
 

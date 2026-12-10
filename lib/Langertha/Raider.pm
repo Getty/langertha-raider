@@ -160,13 +160,38 @@ The wait runs on the raid's event loop, and a L</cancel> during it ends the
 raid as cancelled.
 
 Anything else ends the raid at once with the error as the engine threw it:
-an error that cannot succeed as sent (a used-up quota, a wrong key, a prompt
-over the context window, a refused request), a provider that asks for a
+an error that cannot succeed as sent (a used-up quota, a wrong key, a
+refused request), a provider that asks for a
 longer wait than L</retry_max_delay>, an engine whose errors are no
 L<Langertha::Error>, and a request that got no answer at all (a refused or
 dropped connection, a timeout). The last error of a request that was
 retried ends the raid the same way. The retried request counts as one
 iteration, and the plugin hooks around a model call run once for it.
+
+=head1 A CONVERSATION TOO LONG FOR THE MODEL
+
+A model request the provider refuses as too long for the model's context
+window (L<Langertha::Error/kind> C<context_exceeded>) is not retried as it
+is: the raid makes the conversation smaller and sends the turn again, once
+per turn and without a wait. This works with or without
+L</max_context_tokens>, and it is what makes a budget that is too high for
+the model, or a token estimate that is off, safe.
+
+The raid aims at half of the conversation's estimated size. The oldest
+tool exchanges of the running raid are dropped first, as the in-raid
+compaction drops them; the most recent one always stays. When that is not
+enough, the history from before the raid is summarised
+(L</compress_history_f>) and takes the place of those messages in the
+request. The mission and the message the raid was started with are never
+touched. A summary request that fails is logged, and the turn is sent
+again with what was dropped.
+
+When the provider refuses the turn a second time, or when there was
+nothing to make smaller, the raid ends with that error, as for any other
+failed request (C<plugin_llm_call_failed> runs once, then). A L</cancel>
+while the history is summarised ends the raid as cancelled. The retried
+turn counts as one iteration, and the plugin hooks around a model call run
+once for it.
 
 =cut
 
@@ -286,6 +311,19 @@ has _on_retry => (
   predicate => '_has_on_retry',
 );
 
+# Told when the conversation was compacted because the provider refused it
+# as too long (_compact_for_retry_f), before the turn is sent again: called
+# as $cb->($raider, reason => 'context_exceeded', dropped => $messages,
+# summarized => 0|1, tokens => $estimated) -- the tool messages dropped from
+# the raid's conversation, whether the history from before the raid was
+# summarised, and about how many tokens went. The application reports it as
+# the event context.compacted. Constructor-only and internal, like _on_retry.
+has _on_compact => (
+  is => 'ro',
+  isa => 'CodeRef',
+  predicate => '_has_on_compact',
+);
+
 has max_context_tokens => (
   is => 'ro',
   isa => 'Int',
@@ -302,6 +340,9 @@ conversation as the tool loop runs, oldest first, so one long-running
 mission cannot outgrow the context window. The mission (system prompt,
 including any activated skill instructions) is never compacted — an agent
 must not lose its instructions mid-raid.
+
+With or without it, a model request the provider refuses as too long is
+compacted and sent again once (L</A CONVERSATION TOO LONG FOR THE MODEL>).
 
 =cut
 
@@ -2604,6 +2645,21 @@ sub _compact_conversation {
   return unless $self->has_max_context_tokens && $self->has_last_prompt_tokens;
   my $target = $self->max_context_tokens * $self->context_compress_threshold;
   return unless $self->_last_prompt_tokens > $target;
+  my $over = $self->_last_prompt_tokens - $target;
+  my ( $shed, $dropped ) = $self->_drop_tool_exchanges($state, $over);
+  return unless $dropped;
+  $log->debugf(
+    'Raider in-loop compaction: dropped %d older tool message(s), ~%d est. tokens (%d over threshold %d)',
+    $dropped, $shed, $self->_last_prompt_tokens, $target );
+  return $shed;
+}
+
+# Drops the oldest tool exchanges from the raid's conversation, oldest first
+# and each as a whole, until about $over tokens (estimated) are gone or only
+# the most recent exchange is left. Returns ( $tokens_shed, $messages_dropped ),
+# or nothing when there was nothing to drop.
+sub _drop_tool_exchanges {
+  my ( $self, $state, $over ) = @_;
   my $segments = $state->{tool_segments};
   return unless $segments && @$segments > 1;   # always keep the most recent exchange
 
@@ -2613,7 +2669,6 @@ sub _compact_conversation {
   # nothing safe to drop and compaction is a no-op.
   my %live = map { refaddr($_) => 1 } @{$state->{conversation}};
 
-  my $over = $self->_last_prompt_tokens - $target;
   my $shed = 0;
   my @drop;
   while ( @$segments > 1 && $shed < $over ) {
@@ -2626,10 +2681,61 @@ sub _compact_conversation {
 
   my %drop = map { refaddr($_) => 1 } @drop;
   @{$state->{conversation}} = grep { !$drop{ refaddr($_) } } @{$state->{conversation}};
-  $log->debugf(
-    'Raider in-loop compaction: dropped %d older tool message(s), ~%d est. tokens (%d over threshold %d)',
-    scalar @drop, $shed, $self->_last_prompt_tokens, $target );
-  return $shed;
+  return ( $shed, scalar @drop );
+}
+
+# The safety net of ADR 0037 section 4: the provider refused the turn's
+# request as too long (Langertha::Error kind context_exceeded), so the
+# conversation is made smaller before the turn is sent once more. Nobody
+# knows by how much it was too long -- the budget was wrong or unknown, or
+# the estimate was off -- so the aim is half of the conversation's estimated
+# size:
+#
+# 1. the oldest tool exchanges of this raid go, as in _compact_conversation
+#    (no model call; the most recent exchange always stays);
+# 2. when that does not reach the aim, the history from before the raid is
+#    summarised by compress_history_f and replaced in the conversation by
+#    that one message. Only when every message of the history is still in
+#    the conversation as it was put there: a plugin that rebuilt the
+#    conversation leaves nothing safe to replace. A summary request that
+#    fails is logged, and what step 1 did stands.
+#
+# The mission, the user's turn and the most recent tool exchange are never
+# touched. Returns { dropped, summarized, tokens } (see _on_compact), or
+# nothing when nothing could be compacted or a cancel ended the summary.
+async sub _compact_for_retry_f {
+  my ( $self, $state ) = @_;
+  my $conversation = $state->{conversation};
+  my $aim = int( $self->_estimate_message_tokens($conversation) / 2 );
+  my ( $shed, $dropped ) = $self->_drop_tool_exchanges($state, $aim);
+  $shed //= 0;
+
+  my @history = @{$self->history};
+  my %in_conversation = map { refaddr($_) => 1 } grep { ref } @$conversation;
+  my $summarized = 0;
+  if ( $shed < $aim && @history && !grep { !$in_conversation{ refaddr($_) } } @history ) {
+    # A summary request that fails is not the turn's error: said in the log.
+    my ( $done ) = await $self->_until_cancelled($self->compress_history_f->then(
+      sub { Future->done(1) },
+      sub {
+        $log->warnf('Raider could not summarise the history after a context_exceeded error: %s', $_[0]);
+        Future->done(0);
+      },
+    ));
+    return if $self->cancel_requested;
+    if ($done) {
+      my %old = map { refaddr($_) => 1 } @history;
+      my @summary = @{$self->history};
+      my $gone = $self->_estimate_message_tokens(\@history) - $self->_estimate_message_tokens(\@summary);
+      $shed += $gone > 0 ? $gone : 0;
+      @$conversation = map {
+        ref $_ && $old{ refaddr($_) } ? splice(@summary) : $_
+      } @$conversation;
+      $summarized = 1;
+    }
+  }
+  return unless $dropped || $summarized;
+  return { dropped => $dropped // 0, summarized => $summarized, tokens => $shed };
 }
 
 # The raid loop: one iteration per model turn. Each prepares the conversation
@@ -2804,8 +2910,12 @@ sub _usage_prompt_tokens {
 # - a request that got no answer at all. On Net::Async::HTTP it fails the
 #   request future with a plain text, and core's reading of that text is not
 #   public (langertha#457); it ends the raid as before.
-# - kind context_exceeded. ADR 0037 section 4 (compact, then retry once)
-#   belongs where _retry_wait says no; it is not built yet (k211).
+#
+# A request the provider refuses as too long (kind context_exceeded) is not
+# retried by the backoff: the conversation is compacted (_compact_for_retry_f,
+# reported through _on_compact) and the turn sent again, once per turn and
+# without a wait (ADR 0037 section 4). A second context_exceeded of the turn,
+# or one with nothing to compact, ends the raid with that error.
 #
 # The turn is one LLM call to the plugins, however many requests it takes:
 # plugin_before_llm_call ran once for it, and it ends for each plugin with
@@ -2815,6 +2925,7 @@ sub _usage_prompt_tokens {
 async sub _model_turn_f {
   my ( $self, $state, $iter ) = @_;
   my $attempt = 0;
+  my $compacted = 0;
   my $call = { stream => 0 };
   while (1) {
     $attempt++;
@@ -2831,6 +2942,19 @@ async sub _model_turn_f {
     return [ await $self->_read_turn_f($state, $iter, $data, $call) ] if $parsed;
 
     my $wait = $self->_retry_wait($error, $attempt);
+    if ( !defined $wait && !$compacted && $self->_is_context_exceeded($error) ) {
+      $compacted = 1;
+      my $compaction = await $self->_compact_for_retry_f($state);
+      return if $self->cancel_requested;
+      if ($compaction) {
+        $self->_on_compact->($self, reason => 'context_exceeded', %$compaction)
+          if $self->_has_on_compact;
+        $log->debugf('Raider model request was too long for the model: dropped %d tool message(s), '
+          .'history %s, ~%d est. tokens; sending the turn again',
+          $compaction->{dropped}, $compaction->{summarized} ? 'summarised' : 'kept', $compaction->{tokens});
+        next;
+      }
+    }
     unless (defined $wait) {
       $self->_end_reason('engine_error');
       await $self->_llm_call_failed_f($error, $iter->{iteration}, $call);
@@ -2861,6 +2985,12 @@ sub _parse_turn {
   die "".(ref $engine)." raid request failed: ".$response->status_line."\n".$response->content
     unless $response->is_success;
   return $data;
+}
+
+# Whether $error says the request was too long for the model's context window.
+sub _is_context_exceeded {
+  my ( $self, $error ) = @_;
+  return blessed $error && $error->isa('Langertha::Error') && $error->kind eq 'context_exceeded' ? 1 : 0;
 }
 
 # How many seconds to wait before the request that failed with $error on its

@@ -268,7 +268,10 @@ CLI `-o key=value` overrides the file.
 
 ## Context window and rate limits
 
-- `max_context_tokens = 40000`
+- `max_context_tokens`: the context budget in tokens. Not set, it is the
+  model's context window where that is known, else 48000.
+- `max_context_tokens_cap`: optional upper limit for that budget, for a
+  provider with a per-minute input token limit. Off by default.
 - `context_compress_threshold = 0.7`
 - `max_iterations = 10000`
 

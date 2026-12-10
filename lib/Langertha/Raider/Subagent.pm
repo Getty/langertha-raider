@@ -2298,8 +2298,7 @@ sub _build_raider {
     mission                    => $self->mission,
     max_iterations             => $app->max_iterations,
     $app->_raider_retry_args( sub { $weak->event(@_) if $weak } ),
-    max_context_tokens         => $app->max_context_tokens,
-    context_compress_threshold => $app->context_compress_threshold,
+    $app->_raider_context_args( $self->engine ),
     plugins                    => [ $app->run_plugins( sub { $weak->event(@_) if $weak }, %hook ) ],
     on_iteration               => sub { $weak ? [ $weak->_take_messages ] : undef },
   );

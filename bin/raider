@@ -319,6 +319,22 @@ F<.raider.yml> keys (C<engine>, C<perl>, C<packs=a,b>, C<skills=a,b>,
 C<detect>, C<no_detect=a,b>, C<preferred_lib_target>, C<web_fetch_model>) configure raider
 instead and never reach the engine.
 
+Two of raider's own keys set the context budget, the number of tokens a
+conversation may reach before raider compacts it (at 70% of it).
+C<max_context_tokens> (C<max_context_tokens:> in the config file) sets it,
+a positive integer. Without it the budget is the context window of the
+model where that is known -- for now only where the engine is told the
+window it asks its server for, C<-o context_size=> on the C<ollama>
+engine -- and 48000 tokens where it is not.
+C<max_context_tokens_cap> (C<max_context_tokens_cap:> in the config file)
+is an optional upper limit for the budget whatever it comes from, off by
+default: for a provider that limits the input tokens per minute, where a
+session must stay smaller than the model would allow. The budget is the
+smaller of the two. C<raider config explain> shows the budget in force and
+where it comes from (C<context budget:>). A request the provider still
+refuses as too long is compacted and sent again once (C<context.compacted>
+in L</Streams>); a line on the terminal says so.
+
 Two of them steer prompt caching. C<prompt_cache> (C<on> / C<off>,
 C<true> / C<false>, C<1> / C<0>; C<prompt_cache:> in the config file)
 switches it: on, every request asks the provider to cache the prompt up to
@@ -676,6 +692,16 @@ C<max_attempts>, C<wait> (seconds until the next attempt), C<kind>
 (C<rate_limit>, C<overloaded>, C<unknown>, ...) and, when the provider
 answered, its HTTP C<status>. The run stays C<running>; when the last
 attempt fails too, it ends C<failed> with the reason C<engine_error>.
+
+=item C<context.compacted> -- the provider refused a model request as too
+long for the model's context window, so the conversation was made smaller
+and the request is sent again, once per model turn: C<reason>
+(C<context_exceeded>), C<dropped> (the number of tool messages dropped
+from the conversation, oldest first), C<summarized> (C<1> when the history
+from before the run was replaced by a summary, else C<0>) and C<tokens>
+(about how many tokens went, estimated). The run stays C<running>; when
+the provider refuses the request again, it ends C<failed> with the reason
+C<engine_error>.
 
 =item C<todo.updated> -- the model changed its task list: C<todos>, the
 whole list, each item with C<content>, C<status> and the fields of its
