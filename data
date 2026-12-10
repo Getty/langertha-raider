@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T03:33:37Z
+id: 225
+priority: medium
+status: backlog
+tags:
+- docs
+- adr
+title: 'ADR addenda after k203, k207, k209: model.retry event, new public attributes,
+  concurrent read group, run.started reasoning_effort'
+updated: 2026-12-10T03:33:37Z
+---
+
+Pure prose. (1) ADR 0013/0034: new stream event model.retry (k203) and the optional reasoning_effort field of run.started (k209), both additive in version 1. (2) ADR 0017 public list: Langertha::Raider attributes max_retries, retry_base_delay, retry_max_delay; async_tools entry { concurrent => 1 } without a handler (k207). (3) ADR 0027 section 9 still names agent as the only concurrent tool (k207). (4) ADR 0036: the constructor-only _on_retry slot is a future observe point. (5) ADR 0026: the cache-count claim (k219).
