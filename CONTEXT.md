@@ -17,6 +17,10 @@ It is two things at once, from one kernel (ADR 0002):
 - **Project agent** (Claude-Code side): works inside a project and respects that project's
   context.
 
+**The Claude-Code side leads** (ADR 0035): raider is built first to behave like Claude
+Code — and, unlike Claude Code, to be extended by Perl code at every stage of the loop
+(ADR 0036). The assistant side keeps working but drives no kernel decision for now.
+
 Standing requirements:
 
 - **Context discipline** — exactly the context that matters, no pollution. Home doesn't
