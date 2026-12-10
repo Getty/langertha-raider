@@ -1,0 +1,14 @@
+---
+class: standard
+created: 2026-12-10T03:34:00Z
+id: 227
+priority: medium
+status: backlog
+tags:
+- drift
+- claude-layout
+title: /model NAME writes a raider config even in a Claude-only project
+updated: 2026-12-10T03:34:00Z
+---
+
+Drift noted during k209. /model NAME persists by writing a raider config file; in a project that has only the Claude layout this creates .raider/ and the next start reads it as a raider project (no hooks, no Claude layout) — the same trap ADR 0022 notes for the session store. The --claude code path deliberately avoids it. Not verified by a test yet: first step is one that shows it.
