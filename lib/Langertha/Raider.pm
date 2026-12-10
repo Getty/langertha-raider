@@ -2806,22 +2806,34 @@ sub _usage_prompt_tokens {
 #   public (langertha#457); it ends the raid as before.
 # - kind context_exceeded. ADR 0037 section 4 (compact, then retry once)
 #   belongs where _retry_wait says no; it is not built yet (k211).
+#
+# The turn is one LLM call to the plugins, however many requests it takes:
+# plugin_before_llm_call ran once for it, and it ends for each plugin with
+# plugin_after_llm_response or -- when the turn is given up -- with
+# plugin_llm_call_failed (_llm_call_failed_f), never with both and not once
+# per retried request. $call is the HashRef both hooks get (k204).
 async sub _model_turn_f {
   my ( $self, $state, $iter ) = @_;
   my $attempt = 0;
+  my $call = { stream => 0 };
   while (1) {
     $attempt++;
-    my $response = await $self->_engine_future($self->_send_turn_f($state));
+    $call->{attempts} = $attempt;
+    delete $call->{http_response};
+    my $response = await $self->_engine_future(
+      $self->_or_llm_call_failed_f($self->_send_turn_f($state), $iter, $call));
     return if $self->cancel_requested;
+    $call->{http_response} = $response;
 
     my $data;
     my $parsed = eval { $data = $self->_parse_turn($state->{engine}, $response); 1 };
     my $error = $@;
-    return [ await $self->_read_turn_f($state, $iter, $data) ] if $parsed;
+    return [ await $self->_read_turn_f($state, $iter, $data, $call) ] if $parsed;
 
     my $wait = $self->_retry_wait($error, $attempt);
     unless (defined $wait) {
       $self->_end_reason('engine_error');
+      await $self->_llm_call_failed_f($error, $iter->{iteration}, $call);
       die $error;
     }
     $self->_on_retry->($self,
@@ -2881,16 +2893,77 @@ sub _retry_delay_f {
   return $loop->delay_future(after => $seconds);
 }
 
+# $f, the future of a step of the model turn $call: when it fails,
+# plugin_llm_call_failed runs first (for the plugins not in $heard), then the
+# failure goes on unchanged. A cancel is not a failure.
+sub _or_llm_call_failed_f {
+  my ( $self, $f, $iter, $call, $heard ) = @_;
+  return $f->else(sub {
+    my @failure = @_;
+    return $self->_llm_call_failed_f($failure[0], $iter->{iteration}, $call, $heard)
+      ->then(sub { Future->fail(@failure) });
+  });
+}
+
+# Tells the plugins that the model turn $call failed with $error, as
+# Langertha::Chat does for its calls (Langertha::Chat/FAILED CALLS): every
+# plugin whose plugin_after_llm_response has not finished for the turn
+# ($heard, by refaddr) gets plugin_llm_call_failed. Never fails: a plugin that
+# dies in the hook is warned about and the next one asked, so the error the
+# raid ends with stays $error. A Future the hook returns is waited for; a
+# cancelled one counts as finished.
+async sub _llm_call_failed_f {
+  my ( $self, $error, $iteration, $call, $heard ) = @_;
+  for my $plugin (@{$self->plugin_instances}) {
+    next if $heard && $heard->{ refaddr $plugin };
+    my $f = eval { $plugin->plugin_llm_call_failed($error, $iteration, $call) };
+    if ( !defined $f && $@ ) {
+      $self->_warn_failed_hook($plugin, $@);
+      next;
+    }
+    next unless blessed($f) && $f->isa('Future');
+    unless ($f->is_ready) {
+      my $settled = Future->new;
+      $f->on_ready(sub { $settled->done });
+      await $settled;
+    }
+    $self->_warn_failed_hook($plugin, ( $f->failure )[0]) if $f->is_failed;
+  }
+  return;
+}
+
+sub _warn_failed_hook {
+  my ( $self, $plugin, $error ) = @_;
+  my $line = ( split /\n/, ( defined $error ? "$error" : '' ) )[0] // 'unknown error';
+  warn ref($plugin).' died in plugin_llm_call_failed: '.$line."\n";
+  return;
+}
+
+# The parsed body $data through plugin_after_llm_response, plugin by plugin.
+# $heard collects the plugins whose hook finished: the turn has ended for
+# them, a later failure of it is not theirs to hear.
+async sub _after_llm_response_f {
+  my ( $self, $data, $iteration, $call, $heard ) = @_;
+  for my $plugin (@{$self->plugin_instances}) {
+    $data = await $plugin->plugin_after_llm_response($data, $iteration, $call);
+    $heard->{ refaddr $plugin } = 1;
+  }
+  return $data;
+}
+
 # Takes the parsed body of the iteration's answer through the
 # plugin_after_llm_response hook and records the prompt tokens for
 # auto-compression and, with Langfuse, the usage on $iter. Returns the body.
+# A hook that dies fails the turn: that plugin and those after it get
+# plugin_llm_call_failed, then the raid dies with the hook's error.
 async sub _read_turn_f {
-  my ( $self, $state, $iter, $data ) = @_;
+  my ( $self, $state, $iter, $data, $call ) = @_;
 
   # Plugin hook: inspect/transform LLM response
-  for my $plugin (@{$self->plugin_instances}) {
-    $data = await $plugin->plugin_after_llm_response($data, $iter->{iteration});
-  }
+  my $heard = {};
+  $data = await $self->_or_llm_call_failed_f(
+    $self->_after_llm_response_f($data, $iter->{iteration}, $call, $heard),
+    $iter, $call, $heard);
 
   # Track prompt tokens for auto-compression. from_raw is undef when the
   # body reports no usage, but a Usage without a prompt count still has
@@ -3617,6 +3690,30 @@ Besides the tool-calling hooks every L<Langertha::Plugin> has, a raider
 calls C<plugin_before_raid> (the raid's messages), C<plugin_build_conversation>
 (the conversation sent to the model) and C<plugin_after_raid> (the final
 L<Langertha::Raider::Result>); the contract is in L<Langertha::Plugin>.
+
+One iteration's model turn is one LLM call to the plugins:
+C<plugin_before_llm_call> runs once for it, and it ends for each plugin
+with exactly one of C<plugin_after_llm_response> and
+C<plugin_llm_call_failed>. Both get a third argument, the HashRef
+L<Langertha::Plugin> calls C<$call>: C<stream> is always false,
+C<http_response> is the L<HTTP::Response> of the last request when the
+server answered it, and C<attempts> is the number of requests the turn
+took -- more than 1 when retryable errors were retried (L</max_retries>).
+
+C<plugin_llm_call_failed> runs when the turn is given up, before the raid
+dies with the error: the request could not be sent (the error is then the
+transport's text, not a L<Langertha::Error>), the answer was an error that
+is not retried or the retries are used up, or a
+C<plugin_after_llm_response> hook died. It does not run for a failed
+request that is retried -- a turn that succeeds on a later request ends with
+C<plugin_after_llm_response>, and C<attempts> tells how many it took -- nor
+when a L</cancel> ends the turn, which is no failure: a cancelled turn ends
+with neither hook. As in L<Langertha::Chat/FAILED CALLS>, a plugin whose
+C<plugin_after_llm_response> finished is not told of a later failure of the
+same turn, a plugin that dies in C<plugin_llm_call_failed> is warned about
+and never replaces the error, and a Future the hook returns is waited for.
+An error reported inside a successful answer's body is found after the
+C<plugin_after_llm_response> hooks and fires no C<plugin_llm_call_failed>.
 
 A raider passes one more argument to C<plugin_before_tool_call> and
 C<plugin_after_tool_call>, after the ones L<Langertha::Plugin> names: the

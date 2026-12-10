@@ -109,6 +109,13 @@ Revision history for Langertha-Raider
       with its source. Langertha::Raider adds the tool breakpoint for any
       engine built with prompt_cache on the Anthropic wire.
 
+    - A raider now calls plugin_llm_call_failed($error, $iteration, $call)
+      on its plugins when a model turn is given up: an error that is not
+      retried, retries used up, a request that could not be sent, or a
+      dying plugin_after_llm_response hook. Not for a retried request and
+      not for a cancel. plugin_after_llm_response gets the same $call
+      HashRef as its third argument (stream, http_response, attempts).
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a
