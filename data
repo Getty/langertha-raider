@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T02:50:17Z
+id: 222
+priority: low
+status: backlog
+tags:
+- drift
+- permissions
+title: 'explain_config: tool effects report may number sources differently from the
+  gate when MCP servers are configured'
+updated: 2026-12-10T02:50:17Z
+---
+
+Unverified drift noted during the k214/k215 research (2026-12-10). Application::_tool_effects_report numbers sources engine:1.. over raider's own servers only, while configured MCP clients lead the engine's server list (_build_mcps). With MCP servers configured, the reported source of a tool may not match the one the permission gate sees. Not run; first step is a test that shows it or rules it out.
