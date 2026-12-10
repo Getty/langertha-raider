@@ -1,0 +1,20 @@
+---
+class: standard
+created: 2026-12-09T23:48:47Z
+id: 214
+priority: high
+status: backlog
+tags:
+- tools
+- hooks
+- needs-adr
+title: Stock tools can be replaced or wrapped by name, also in the Claude layout;
+  Claude tool names for the model in the Claude layout
+updated: 2026-12-10T04:39:39Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code (touches ADR 0005 and 0025). (1) In the Claude layout the model sees the Claude names (Read, Edit, Write, Bash, Grep, Glob, …) instead of read_file, edit_file, bash; the raider layout keeps its own names. (2) An extension that registers a tool under the name of a stock tool replaces it — in every layout, the Claude layout included. It is handed the original and can wrap it instead of rewriting it; description, schema and execution are replaceable one by one. Permission rules and hooks keep matching by name, so the replacement inherits them. /context and explain_config show which tool was replaced by what. (3) Replacing from the person's scope (home config, flag, own plugin) is always possible. Replacing from a project needs a parameter the person sets to allow it; off by default, so a fresh clone cannot swap a stock tool by accident. A configured MCP server stays under mcp__server__tool and never displaces a stock tool. Driving use case: virtualising Read and Write, which Claude Code cannot do.
+
+ADR 0039 written (docs/adr/0039-stock-tools-have-two-names-and-can-be-replaced.md), in the working tree, not committed. Decided beyond the card (Q23-Q25, Q28): no translation layer — a stock tool has two names of equal standing; the model sees the layout's name and arguments; journal and stream record what the model used; a replacement registers under either name. The Claude names for the model (sections 1-3) do not need the hook pipeline and can land first.
+
+2026-12-10 04:39 ADR 0039 committed as 7dce4ec.
