@@ -1,0 +1,24 @@
+---
+class: standard
+created: 2026-12-09T23:48:27Z
+id: 212
+priority: high
+status: backlog
+tags:
+- hooks
+- structure
+- needs-adr
+title: One Perl hook pipeline for every stage of the loop; Claude Code shell hooks
+  become an adapter on it
+updated: 2026-12-10T04:58:52Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code. Today there are three attachment styles: the core plugin chain, two private single-coderef slots (`_tool_gate`, `_tool_hook`), and inline calls in Application, Subagent and TodoTools. No Perl point exists for system-prompt assembly, tool-set assembly, request parameters, permission decision, compaction, session create/open/replay/save, subagent spawn/stop, run start/end, prompt submit, stop, output rendering, and the cancel/pause/abort/failure endings. Wanted: every stage is a named point of one pipeline; each point is one of three kinds — observe, transform (prompt, tool set, request, result), decide (allow, deny, ask; a deny wins whoever says it, order = registration order). Point names and payloads are public, versioned API (ADR 0017). The shell hooks of ADR 0022 subscribe to the same points; Claude Code's event set is a subset. This pipeline is also the cut along which Application.pm (4997 lines) and Raider.pm (3425) are split, slice by slice: a stage that gets a point moves into its own module. Start with `_tool_gate`/`_tool_hook` and the run lifecycle in `run_prompt`. Related: k174 (missing shell events), k204, k205.
+
+ADR 0036 written (docs/adr/0036-one-perl-hook-pipeline-for-every-stage.md); in the working tree, not committed yet. Its section 'Left open' names four things the first slice decides: where the raider-only points live (raider base class vs core), the point names, subagent subscribers, errors in a subscriber.
+
+ADR 0036 committed in 88448b5; implementation slices still open.
+
+Input for the run-end point: k204's notes hold a table of what a plugin sees today per raid ending (final, question/pause, abort, cancelled, failed, max_iterations) — plugin_after_raid fires on final only; a cancelled turn leaves a tracing plugin's span open until the next plugin_before_llm_call. See also k228.
+
+2026-12-10 04:58 From k205: with --trace only the main run gets the Trace plugin (CLI wraps _raider_plugins, which a subagent never calls) — one concrete case of the open question whether a subagent runs its parent's subscribers.
