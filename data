@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-10T02:27:58Z
+id: 221
+priority: medium
+status: backlog
+tags:
+- tools
+- engine
+- claude-parity
+title: Read-only stock tools return Futures so a concurrent group really overlaps;
+  ADR 0027 §9 names the new group
+updated: 2026-12-10T02:27:58Z
+---
+
+Follow-up of k207 (54e7333). The six read-only stock tools now run as one group, but their bodies are blocking in-process code and the web tools wait in a nested loop await — so a group overlaps only the waits of hooks, plugins and the gate; the bodies still run one after another. Real overlap (several web fetches, several ripgrep runs at once, as Claude Code) needs these tools to return Futures on the raid loop (ADR 0016). Start with web_fetch / web_search and grep / glob, where the wait is I/O. Also: ADR 0027 section 9 still names agent as the only concurrent tool — add an update line for k207.
