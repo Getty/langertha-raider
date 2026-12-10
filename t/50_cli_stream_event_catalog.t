@@ -37,6 +37,8 @@ package My::CLI {
   has usage     => ( is => 'ro' );
   has '+on_permission_request' => ( default => sub { $ASK } );
   has '+on_plan_review'        => ( default => sub { $REVIEW } );
+  # The backoff before a retried model request, taken out (model.retry).
+  has '+retry_base_delay'      => ( default => 0 );
   sub BUILD { $LAST = $_[0] }
   sub mock_engine { $_[0]->_engine }
   sub _build_engine { Test::Raider::SlowAI::App::_build_engine(@_) }
@@ -298,6 +300,38 @@ subtest 'agent.warning, agent.started, agent.finished' => sub {
   ], 'the three agent events of the call' );
 };
 
+subtest 'model.retry' => sub {
+  my @script = ( { error => [ 429, 'slow down' ] }, { error => [ 503, 'busy' ] }, { text => 'made it' } );
+  my ( $exit, $events ) = stream( root(), \@script );
+  is( $exit, 0, 'exits 0: the third attempt answered' );
+  is( [ of_type( $events, 'model.retry' ) ], [
+    { version => 1, type => 'model.retry', seq => D(), time => D(),
+      attempt => 1, max_attempts => 5, wait => 0, kind => 'rate_limit', status => 429 },
+    { version => 1, type => 'model.retry', seq => D(), time => D(),
+      attempt => 2, max_attempts => 5, wait => 0, kind => 'unknown', status => 503 },
+  ], 'model.retry: attempt, max_attempts, wait, kind, status' );
+  like( [ of_type( $events, 'run.state' ) ], [ { state => 'running' }, { state => 'completed' } ],
+    'the run stays running while it retries' );
+  like( $events->[-1], { type => 'run.finished', status => 'completed', response => 'made it' }, 'and completes' );
+  ok( !( grep { $json->decode($_)->{type} eq 'model.retry' } path( $events->[-1]{session}{path} )->lines_raw ),
+    'the journal does not record it' );
+
+  # Without a machine stream the person reads why the run waits.
+  local @My::CLI::SCRIPT = @script;
+  my ( $out, $err ) = ( '', '' );
+  open my $ofh, '>', \$out or die $!;
+  open my $efh, '>', \$err or die $!;
+  open my $in, '<', \'' or die $!;
+  My::Main->new(
+    output => Langertha::Raider::CLI::Output->new( out => $ofh, color => 0 ),
+    err    => $efh,
+    in     => $in,
+  )->run( '-r', ''.root(), '-e', 'openai', '-k', 'mock', '--no-trace', '--no-session', '-p', 'go' );
+  like( $out, qr/rate limited, retrying in 0s \(attempt 2 of 5\)/, 'rate limited, retrying in Ns' );
+  like( $out, qr/model request failed \(HTTP 503\), retrying in 0s \(attempt 3 of 5\)/, 'another failure names its status' );
+  like( $out, qr/made it/, 'then the answer' );
+};
+
 subtest 'worktree.entered, worktree.exited' => sub {
   skip_all 'needs git' unless have_git();
   my $repo = git_repo( 'a.txt' => "a\n" );
@@ -318,7 +352,7 @@ my $pod = path($FindBin::Bin)->parent->child( 'bin', 'raider' )->slurp_utf8;
 my ($machine) = $pod =~ /^=head2 Streams\n(.*?)^=head2 Versions/ms;
 my @documented = $machine =~ /^=item C<([a-z_]+\.[a-z_.]+|message)>/mg;
 is( [ sort @documented ], [ sort qw(
-  run.started run.state tool.call tool.result message model.usage todo.updated
+  run.started run.state tool.call tool.result message model.usage model.retry todo.updated
   permission.asked permission.granted permission.denied permission.mode hook.ran hook.message
   mcp.server mcp.tools_changed agent.started agent.finished agent.warning
   worktree.entered worktree.exited run.finished

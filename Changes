@@ -76,6 +76,16 @@ Revision history for Langertha-Raider
       documentation of model.usage and the token ledger no longer claims
       the cache counts are always part of input_tokens.
 
+    - A model request that fails with a retryable Langertha::Error (rate
+      limit, overloaded, 5xx) is retried on the raid's loop, honouring
+      Retry-After, else with exponential backoff. New Langertha::Raider
+      attributes max_retries (default 4), retry_base_delay (1 s, doubling)
+      and retry_max_delay (60 s cap); a Retry-After above the cap is not
+      waited for. New stream event model.retry. A failed request now dies
+      with the engine's Langertha::Error instead of a "raid request
+      failed" string. Connection failures and timeouts are not retried
+      yet. Requires Langertha 0.507.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a

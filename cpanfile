@@ -13,7 +13,7 @@ requires 'IO::Async::SSL';
 requires 'IO::Prompt::Tiny';
 requires 'IPC::Run';
 requires 'JSON::MaybeXS', '1.004000';   # first release with JSON::MaybeXS::true / false
-requires 'Langertha', '0.504';
+requires 'Langertha', '0.507';
 requires 'Log::Any';
 requires 'MCP::Server';
 requires 'Module::Runtime';

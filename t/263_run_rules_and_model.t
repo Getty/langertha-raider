@@ -107,7 +107,7 @@ subtest 'allow rules hold for that run only' => sub {
 };
 
 subtest 'cleared when the run fails, also when its engine cannot be built' => sub {
-  my ( $app ) = app( script => [ { error => [ 500, 'boom' ] } ] );
+  my ( $app ) = app( script => [ { error => [ 400, 'boom' ] } ] );   # a 400 is not retried
   my $end = $app->run_prompt( 'go', allow_rules => [ 'Bash(echo:*)' ] );
   is $end->{status}, 'failed', 'failed';
   is $app->permissions->run_rules, [], 'cleared';

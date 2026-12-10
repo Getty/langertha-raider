@@ -227,7 +227,7 @@ subtest 'a failing subagent is an error result with the reason; the caller goes 
     on_event => sub { my ( $type, %p ) = @_; push @events, { type => $type, %p } },
     script   => [
       { tool_calls => [ [ agent => { description => 'd', prompt => 'p' } ] ] },
-      { error => [ 503, 'overloaded' ] },
+      { error => [ 400, 'bad request' ] },   # a 400 is not retried (k203)
       { text => 'went on' },
     ],
   );
@@ -236,12 +236,12 @@ subtest 'a failing subagent is an error result with the reason; the caller goes 
   is( $outcome->{response}, 'went on', 'the caller answers' );
   my $r = $app->mock_engine->results->[-1];
   ok( $r->{result}{isError}, 'the agent call failed' );
-  like( $r->{result}{content}[0]{text}, qr/\AAgent 'general-purpose' \(agent_1\) failed: .*503/s,
+  like( $r->{result}{content}[0]{text}, qr/\AAgent 'general-purpose' \(agent_1\) failed: .*400/s,
     'with the agent ID and the reason (ADR 0027 section 2)' );
   my ($finished) = grep { $_->{type} eq 'agent.finished' } @events;
   is( $finished->{status}, 'failed', 'agent.finished failed' );
   my $child = $app->session_store->read( $finished->{session} );
-  like( $child->runs->[0]{finished}, { status => 'failed', error => qr/503/ }, 'the child journal says why' );
+  like( $child->runs->[0]{finished}, { status => 'failed', error => qr/400/ }, 'the child journal says why' );
 };
 
 {

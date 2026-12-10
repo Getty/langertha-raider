@@ -252,13 +252,13 @@ subtest 'failed: the notification says why, without a result' => sub {
     script => [
       { tool_calls => [ [ agent => { description => 'Boom', prompt => 'BG', run_in_background => \1 } ] ] },
       { text => 'first' },
-      { error => [ 503, 'overloaded' ] },
+      { error => [ 400, 'bad request' ] },   # a 400 is not retried (k203)
       { text => 'final' },
     ],
   );
   is( $app->run_prompt( 'go', wait_background => 1 )->{response}, 'final', 'the run goes on' );
   my $note = $app->mock_engine->requests->[3]{messages}[-1];
-  like( text_of($note), qr{<status>failed</status>\n<summary>Agent "Boom" failed: .*503.*</summary>\n<usage>}s, 'failed, with the reason' );
+  like( text_of($note), qr{<status>failed</status>\n<summary>Agent "Boom" failed: .*400.*</summary>\n<usage>}s, 'failed, with the reason' );
   unlike( text_of($note), qr/<result>/, 'no result' );
 };
 

@@ -279,10 +279,30 @@ One event of the run in progress, as the application hands it on: into
 the machine stream (L<Langertha::Raider::CLI::Machine/event>), except the
 user's own input -- a stream C<message> is the agent's (ADR 0013).
 Without a machine stream, a C<hook.message> (a hook's C<systemMessage>,
-error or stop, ADR 0022) is printed as a meta line. Outside a run it does
-nothing.
+error or stop, ADR 0022) is printed as a meta line, and so is a
+C<model.retry> (L</retry_text>). Outside a run it does nothing.
+
+=method retry_text
+
+    $runner->retry_text(attempt => 1, max_attempts => 5, wait => 2.5, kind => 'rate_limit', status => 429);
+    # rate limited, retrying in 2.5s (attempt 2 of 5)
+
+The line that tells the person a model request is being retried, from the
+payload of a C<model.retry> event: C<rate limited> for the kind
+C<rate_limit>, C<provider overloaded> for C<overloaded>, else C<model
+request failed> with the HTTP status when there is one.
 
 =cut
+
+sub retry_text {
+  my ( $self, %retry ) = @_;
+  my $kind = $retry{kind} // '';
+  my $why = $kind eq 'rate_limit' ? 'rate limited'
+    : $kind eq 'overloaded' ? 'provider overloaded'
+    : 'model request failed'.( defined $retry{status} ? ' (HTTP '.$retry{status}.')' : '' );
+  return sprintf('%s, retrying in %ss (attempt %d of %d)',
+    $why, 0 + sprintf('%.1f', $retry{wait} // 0), ( $retry{attempt} // 0 ) + 1, $retry{max_attempts} // 0);
+}
 
 sub event {
   my ( $self, $type, %payload ) = @_;
@@ -290,6 +310,11 @@ sub event {
   # A hook's systemMessage, error or stop is for the person (ADR 0022).
   if ($type eq 'hook.message' && !$current->{machine}) {
     $self->output->say_meta(( ( $payload{kind} // '' ) eq 'error' ? 'hook error: ' : 'hook: ' ).( $payload{text} // '' ));
+    return;
+  }
+  # A model request is being retried: the person sees why the run waits.
+  if ($type eq 'model.retry' && !$current->{machine}) {
+    $self->output->say_meta($self->retry_text(%payload));
     return;
   }
   my $machine = $current->{machine} or return;

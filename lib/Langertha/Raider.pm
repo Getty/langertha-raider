@@ -147,6 +147,27 @@ Only raider's own tool sources (the engine's MCP servers, inline tools) may
 do this; the key is removed from the result of a C<mcp_catalog> server
 before any plugin sees it.
 
+=head1 RETRYING A FAILED MODEL REQUEST
+
+Langertha's engines do not retry; the raid does. A model request that fails
+with a L<Langertha::Error> the provider marks as worth another try
+(L<Langertha::Error/is_retryable>: a rate limit, an overloaded or failing
+server, a provider's own C<x-should-retry>) is sent again, up to
+L</max_retries> times per request. The raid waits what the provider asked
+for (L<Langertha::Error/retry_after>), else L</retry_base_delay> seconds,
+doubled with every further retry and never more than L</retry_max_delay>.
+The wait runs on the raid's event loop, and a L</cancel> during it ends the
+raid as cancelled.
+
+Anything else ends the raid at once with the error as the engine threw it:
+an error that cannot succeed as sent (a used-up quota, a wrong key, a prompt
+over the context window, a refused request), a provider that asks for a
+longer wait than L</retry_max_delay>, an engine whose errors are no
+L<Langertha::Error>, and a request that got no answer at all (a refused or
+dropped connection, a timeout). The last error of a request that was
+retried ends the raid the same way. The retried request counts as one
+iteration, and the plugin hooks around a model call run once for it.
+
 =cut
 
 has engine => (
@@ -201,6 +222,60 @@ has max_iterations => (
 Maximum number of tool-calling round trips per raid. Defaults to C<10>.
 
 =cut
+
+has max_retries => (
+  is => 'ro',
+  isa => 'Int',
+  default => 4,
+);
+
+=attr max_retries
+
+How often a model request that failed with a retryable error is sent again
+before the raid gives up, per request. Defaults to C<4> (five attempts in
+all); C<0> turns retrying off. See L</RETRYING A FAILED MODEL REQUEST>.
+
+=cut
+
+has retry_base_delay => (
+  is => 'ro',
+  isa => 'Num',
+  default => 1,
+);
+
+=attr retry_base_delay
+
+Seconds to wait before the first retry when the provider names no wait of
+its own. Each further retry of the same request waits twice as long, plus
+up to a quarter of that as jitter. Defaults to C<1>.
+
+=cut
+
+has retry_max_delay => (
+  is => 'ro',
+  isa => 'Num',
+  default => 60,
+);
+
+=attr retry_max_delay
+
+The longest wait before a retry, in seconds: the backoff stops growing
+there, and a provider that asks for a longer wait (C<Retry-After>) is not
+waited for -- the raid ends with the error. Defaults to C<60>.
+
+=cut
+
+# Told about every retry of a model request, before the wait: called as
+# $cb->($raider, attempt => N, max_attempts => M, wait => $seconds,
+# kind => $error_kind, status => $http_status) -- attempt is the one that
+# just failed, status is left out for an error without one. The application
+# reports it as the event model.retry. Constructor-only and internal, like
+# _tool_gate: the stage becomes a point of the hook pipeline (ADR 0036).
+has _on_retry => (
+  is => 'ro',
+  isa => 'CodeRef',
+  predicate => '_has_on_retry',
+);
 
 has max_context_tokens => (
   is => 'ro',
@@ -493,7 +568,8 @@ has _continuation => (
 
 # Why the last raid died, when it died in a way a surface can name:
 # 'max_iterations' (the tool loop ran out) or 'engine_error' (a model
-# request failed, or its reply was an error). Set right before the die, so
+# request failed -- after its last retry -- or its reply was an error). Set
+# right before the die, so
 # the text of the error stays what it was; cleared when a raid or respond
 # starts. Internal (ADR 0017): Langertha::Raider::Application reads it for
 # the reason of a failed run (ADR 0034).
@@ -2519,8 +2595,9 @@ sub _compact_conversation {
 }
 
 # The raid loop: one iteration per model turn. Each prepares the conversation
-# (_prepare_iteration_f), sends it (_send_turn_f) and reads the reply
-# (_read_turn_f); a reply without tool calls ends the raid (_finish_raid_f),
+# (_prepare_iteration_f), sends it and reads the reply (_model_turn_f, which
+# retries a retryable failure); a reply without tool calls ends the raid
+# (_finish_raid_f),
 # otherwise the batch of tool calls runs (_execute_tool_calls_f) and the tool
 # exchange is appended for the next turn (_append_tool_turn). The cancel safe
 # points before each model call and each tool call sit here and in the batch
@@ -2537,9 +2614,9 @@ async sub _run_raid_loop {
     await $self->_prepare_iteration_f($state, $iteration, $start_iteration);
     my $iter = $self->_start_iteration_trace($state, $iteration);
 
-    my $response = await $self->_engine_future($self->_send_turn_f($state));
-    return $self->_cancelled_result($state) if $self->cancel_requested;
-    my $data = await $self->_read_turn_f($state, $iter, $response);
+    my $turn = await $self->_model_turn_f($state, $iter);
+    return $self->_cancelled_result($state) unless $turn;
+    my ( $data ) = @$turn;
 
     # Read this turn's reply (see _read_tool_loop_reply): a 200 body that is an
     # error croaks instead of silently ending the raid with '', Gemini thought
@@ -2675,19 +2752,102 @@ sub _usage_prompt_tokens {
   return $usage->input_tokens + ( $usage->cached_tokens // 0 ) + ( $usage->cache_write_tokens // 0 );
 }
 
-# Parses the reply to the iteration's request (dying on a failed request),
-# runs the plugin_after_llm_response hook and records the prompt tokens for
+# One model turn of the iteration: sends the request and parses the answer.
+# A failure the provider marks as worth another try -- a Langertha::Error
+# with is_retryable: a rate limit, an overloaded or failing server (core ADR
+# 0042) -- is retried on the raid's loop, at most max_retries times: after
+# the wait the provider asked for (retry_after), else after a backoff that
+# doubles from retry_base_delay. Any other failure, and the last one, ends
+# the raid as an engine error (_end_reason is set only then). Returns
+# [ $data ] (see _read_turn_f), or nothing when a cancel ended the request
+# or the wait (ADR 0009: the wait is a safe point like any other).
+#
+# Not retried here:
+# - a request that got no answer at all. On Net::Async::HTTP it fails the
+#   request future with a plain text, and core's reading of that text is not
+#   public (langertha#457); it ends the raid as before.
+# - kind context_exceeded. ADR 0037 section 4 (compact, then retry once)
+#   belongs where _retry_wait says no; it is not built yet (k211).
+async sub _model_turn_f {
+  my ( $self, $state, $iter ) = @_;
+  my $attempt = 0;
+  while (1) {
+    $attempt++;
+    my $response = await $self->_engine_future($self->_send_turn_f($state));
+    return if $self->cancel_requested;
+
+    my $data;
+    my $parsed = eval { $data = $self->_parse_turn($state->{engine}, $response); 1 };
+    my $error = $@;
+    return [ await $self->_read_turn_f($state, $iter, $data) ] if $parsed;
+
+    my $wait = $self->_retry_wait($error, $attempt);
+    unless (defined $wait) {
+      $self->_end_reason('engine_error');
+      die $error;
+    }
+    $self->_on_retry->($self,
+      attempt      => $attempt,
+      max_attempts => $self->max_retries + 1,
+      wait         => $wait,
+      kind         => $error->kind,
+      defined $error->status ? ( status => $error->status ) : (),
+    ) if $self->_has_on_retry;
+    $log->debugf('Raider model request failed (%s), attempt %d of %d: retrying in %.3fs',
+      $error->kind, $attempt, $self->max_retries + 1, $wait);
+    await $self->_until_cancelled($self->_retry_delay_f($state, $wait));
+    return if $self->cancel_requested;
+  }
+}
+
+# The parsed body of the answer to a model request. A failed request dies:
+# with the engine's Langertha::Error where parse_response throws one (the
+# engines of Langertha core: status, body, kind and is_retryable are on it),
+# else -- an engine whose parse_response lets a non-2xx answer through --
+# with the status line and the body as text.
+sub _parse_turn {
+  my ( $self, $engine, $response ) = @_;
+  my $data = $engine->parse_response($response);
+  die "".(ref $engine)." raid request failed: ".$response->status_line."\n".$response->content
+    unless $response->is_success;
+  return $data;
+}
+
+# How many seconds to wait before the request that failed with $error on its
+# attempt number $attempt is sent again; nothing when it is not: the error is
+# no Langertha::Error or not retryable, the retries are used up, or the
+# provider asks for a wait longer than retry_max_delay.
+sub _retry_wait {
+  my ( $self, $error, $attempt ) = @_;
+  return unless blessed $error && $error->isa('Langertha::Error') && $error->is_retryable;
+  return unless $attempt <= $self->max_retries;
+  my $max = $self->retry_max_delay;
+  my $asked = $error->retry_after;
+  if (defined $asked) {
+    return if $asked > $max;
+    return $asked > 0 ? $asked : 0;
+  }
+  my $delay = $self->retry_base_delay * 2 ** ( $attempt - 1 );
+  $delay = $max if $delay > $max;
+  return $delay * ( 1 + $self->_retry_jitter );
+}
+
+# The share of a backoff added on top of it, so that raids that failed
+# together do not come back together.
+sub _retry_jitter { rand(0.25) }
+
+# The wait before a retry, on the raid's loop (ADR 0016).
+sub _retry_delay_f {
+  my ( $self, $state, $seconds ) = @_;
+  my $loop = $state->{engine}->async_loop // IO::Async::Loop->new;
+  return $loop->delay_future(after => $seconds);
+}
+
+# Takes the parsed body of the iteration's answer through the
+# plugin_after_llm_response hook and records the prompt tokens for
 # auto-compression and, with Langfuse, the usage on $iter. Returns the body.
 async sub _read_turn_f {
-  my ( $self, $state, $iter, $response ) = @_;
-  my $engine = $state->{engine};
-
-  unless ($response->is_success) {
-    $self->_end_reason('engine_error');
-    die "".(ref $engine)." raid request failed: ".$response->status_line."\n".$response->content;
-  }
-
-  my $data = $self->_engine_call(sub { $engine->parse_response($response) });
+  my ( $self, $state, $iter, $data ) = @_;
 
   # Plugin hook: inspect/transform LLM response
   for my $plugin (@{$self->plugin_instances}) {

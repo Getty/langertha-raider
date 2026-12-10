@@ -104,10 +104,11 @@ subtest 'max_iterations: the loop cap, its text unchanged' => sub {
 };
 
 subtest 'engine_error: the model request failed' => sub {
-  my ( $exit, $events ) = stream( root(), [ { error => [ 500, 'the provider broke' ] } ], '--stream-json' );
+  # A 400: an error the raid does not retry (k203).
+  my ( $exit, $events ) = stream( root(), [ { error => [ 400, 'the provider refused' ] } ], '--stream-json' );
   is( $exit, 1, 'exits 1' );
   like( $events->[-1], { status => 'failed', reason => 'engine_error', error => T() }, 'reason engine_error' );
-  my ( undef, $doc ) = stream( root(), [ { error => [ 500, 'the provider broke' ] } ], '--json' );
+  my ( undef, $doc ) = stream( root(), [ { error => [ 400, 'the provider refused' ] } ], '--json' );
   like( $doc->[0], { status => 'failed', reason => 'engine_error' }, '--json: the same document' );
 };
 

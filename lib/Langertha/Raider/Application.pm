@@ -645,6 +645,41 @@ has max_iterations => (
   default => 10_000,
 );
 
+=attr max_retries
+
+=attr retry_base_delay
+
+=attr retry_max_delay
+
+How every raider of the application -- the main one and its subagents --
+retries a model request that failed with a retryable error
+(L<Langertha::Raider/RETRYING A FAILED MODEL REQUEST>): how often, the
+first backoff in seconds and the longest wait. Default to the raider's own
+(4, 1 and 60). Each retry is the event C<model.retry> of the run
+(L</event>): C<attempt> (the one that failed), C<max_attempts>, C<wait>
+(seconds), C<kind> (the L<Langertha::Error/kind>) and, when the provider
+answered, C<status>.
+
+=cut
+
+has max_retries => (
+  is      => 'ro',
+  isa     => 'Int',
+  default => 4,
+);
+
+has retry_base_delay => (
+  is      => 'ro',
+  isa     => 'Num',
+  default => 1,
+);
+
+has retry_max_delay => (
+  is      => 'ro',
+  isa     => 'Num',
+  default => 60,
+);
+
 =attr max_agent_depth
 
 How deep subagents may nest (ADR 0020 E<sect>4, ADR 0027 E<sect>8): the
@@ -3972,6 +4007,22 @@ sub run_plugins {
     '+Langertha::Raider::Plugin::Events', { on_event => $on_event } );
 }
 
+# The retry settings of a raider of the application (the main one, a
+# subagent's), as constructor arguments: every retry of a model request goes
+# to $on_event as the event model.retry.
+sub _raider_retry_args {
+  my ($self, $on_event) = @_;
+  return (
+    max_retries      => $self->max_retries,
+    retry_base_delay => $self->retry_base_delay,
+    retry_max_delay  => $self->retry_max_delay,
+    _on_retry        => sub {
+      my ( $raider, %retry ) = @_;
+      $on_event->('model.retry', %retry, wait => 0 + sprintf('%.3f', $retry{wait}));
+    },
+  );
+}
+
 # The main raider. Before every model request but the first of a raid it
 # takes the notifications of background subagents that wait for the main
 # conversation (ADR 0027 section 4).
@@ -3989,6 +4040,7 @@ sub _build_raider {
     engine                     => $self->_engine,
     mission                    => $self->mission,
     max_iterations             => $self->max_iterations,
+    $self->_raider_retry_args(sub { $app->event(@_) if $app }),
     max_context_tokens         => $self->max_context_tokens,
     context_compress_threshold => $self->context_compress_threshold,
     (@plugins ? (plugins => \@plugins) : ()),

@@ -622,6 +622,14 @@ provider's own: on the OpenAI-style wires the cache counts are part of
 C<input_tokens>, on the Anthropic wire they are counted beside it, so the
 whole prompt there is the sum of the three.
 
+=item C<model.retry> -- a model request failed with an error worth another
+try (a rate limit, an overloaded or failing provider) and is sent again
+after a wait: C<attempt> (the number of the attempt that failed),
+C<max_attempts>, C<wait> (seconds until the next attempt), C<kind>
+(C<rate_limit>, C<overloaded>, C<unknown>, ...) and, when the provider
+answered, its HTTP C<status>. The run stays C<running>; when the last
+attempt fails too, it ends C<failed> with the reason C<engine_error>.
+
 =item C<todo.updated> -- the model changed its task list: C<todos>, the
 whole list, each item with C<content>, C<status> and the fields of its
 tool (see L</TOOLS>).
