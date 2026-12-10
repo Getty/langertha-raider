@@ -1,0 +1,19 @@
+---
+class: standard
+created: 2026-12-09T23:54:02Z
+id: 215
+priority: high
+status: backlog
+tags:
+- tools
+- hooks
+- needs-adr
+title: One file backend under all file and search tools, replaceable as a whole
+updated: 2026-12-10T04:39:49Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code. Driving use case: virtualising Read and Write, which Claude Code cannot do. Wrapping only Read and Write (k214) leaves Edit, Grep, Glob and list_files on the real disk, and the model sees two worlds that contradict each other. Wanted: one file interface (read, write, stat, list, glob, grep) beneath every file and search tool, which a plugin swaps as a whole; read-before-write (ADR 0023) runs through it too. Wrapping a single tool (k214) stays for one-off cases. Bash always works on the real disk: raider builds no rule of its own for that — the plugin replaces Bash or switches it off. A backend can declare that it is not the real disk, and then a note goes into the prompt; nothing more. Depends on k212 and k214.
+
+ADR 0040 written (docs/adr/0040-one-file-backend-under-the-file-and-search-tools.md), in the working tree, not committed. Decided (Q26, Q27): first step covers only what the model does through the file and search tools (path resolution, read state included); project context stays on the real disk; grep runs in Perl over the backend unless the backend brings a search; PDF page ranges only on the real disk.
+
+2026-12-10 04:39 ADR 0040 committed as 7dce4ec.
