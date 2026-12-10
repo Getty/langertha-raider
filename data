@@ -1,0 +1,27 @@
+---
+claimed_at: 2026-12-10T03:32:09Z
+claimed_by: raider-worker
+class: standard
+completed: 2026-12-10T03:32:09Z
+created: 2026-12-09T21:34:31Z
+id: 203
+priority: high
+started: 2026-12-10T02:48:31Z
+status: done
+tags:
+- engine
+- claude-parity
+- needs:langertha#457
+title: 'Engine errors: no retry or backoff on 429/529/overloaded in the raid loop'
+updated: 2026-12-10T03:32:09Z
+---
+
+Audit finding (2026-12-09). `_read_turn_f` in lib/Langertha/Raider.pm dies on the first non-2xx response with end reason `engine_error`; no retry, no backoff, no Retry-After handling found in raider. Claude Code retries rate-limit and overloaded responses with backoff and reports the wait. First check whether core already retries inside `async_request_f` (not verified); if not, decide whether the retry belongs in core or in the raid loop. Needs a wait state for surfaces (see k173).
+
+Advisor 2026-12-10: core does not retry anywhere, by decision (core ADR 0042 §6: callers retry from is_retryable and retry_after) — so the retry belongs in the raid loop. Smallest change: drop the is_success pre-check in _read_turn_f so parse_response throws the full Langertha::Error (kinds rate_limit, overloaded, quota, transport; honours x-should-retry; spend-cap 429 is quota and not retried), wrap send+read in a bounded retry only for is_retryable, wait retry_after else exponential backoff, wait is cancellable, engine_error only after the last attempt. Gap: Net::Async::HTTP transport failures (timeout, refused, dropped body) arrive as plain strings and core's classifier is private — not retried until core exposes it (core card filed). Related: k204 / langertha#414.
+
+2026-12-10 02:51 Implemented, targeted tests green, full suite pending. Raider.pm: _model_turn_f wraps send + parse of one model turn; a Langertha::Error with is_retryable is retried up to max_retries (4) times, waiting retry_after or retry_base_delay (1s) doubled per attempt, capped at retry_max_delay (60s), +0..25% jitter; a Retry-After above the cap is not waited for. Wait runs on the engine's loop through _until_cancelled; _end_reason engine_error only when giving up. The is_success pre-check is gone: parse_response throws the full error; an engine whose parse_response lets a non-2xx through still dies with the old text. Event model.retry (attempt, max_attempts, wait, kind, status) via an internal _on_retry slot -> Application->event; CLI prints 'rate limited, retrying in Ns (attempt N of M)'. Transport failures (plain strings from async_request_f) are not retried (langertha#457). context_exceeded is not retried; seam marked for k211. plugin_llm_call_failed left to k204. cpanfile pin Langertha 0.507 (Langertha::Error is core's unreleased next version).
+
+2026-12-10 03:05 Done, not committed. Retry in the raid loop (lib/Langertha/Raider.pm: _model_turn_f, _parse_turn, _retry_wait, _retry_jitter, _retry_delay_f; new public attributes max_retries 4, retry_base_delay 1, retry_max_delay 60; internal _on_retry slot; POD section RETRYING A FAILED MODEL REQUEST). Application: the same three attributes, _raider_retry_args used by the main raider and by Subagent; each retry is the event model.retry (attempt, max_attempts, wait, kind, status) - not a journal type, no new run state. CLI::Runner prints it for a person (retry_text); bin/raider POD lists it; t/50_cli_stream_event_catalog.t lists and reads it. cpanfile: Langertha 0.507. Existing tests whose scripted 500/503 would now be retried use a 400 (t/50_cli_stream_run_reasons, t/162, t/211, t/263) - same claim, a failed model request fails the run/agent. New t/97_raider_retry.t (untracked, needs git add): 429+Retry-After, 529, 500 with doubling, cap and jitter, 400/401/quota/context_exceeded/x-should-retry:false not retried, body on the error, attempt cap, max_retries 0, Retry-After above the cap, plain-string transport failure not retried, cancel during the wait. Verified: prove -I../langertha/lib -lr -It/lib t = PASS, 240 files / 2098 tests; skipped t/168, t/82, t/live/10, t/live/20. Open, for the dispatcher: transport failures still end the raid unretried (langertha#457); context_exceeded seam for k211; plugin_llm_call_failed not fired (k204); a subagent's model.retry reaches only Subagent->event, which drops non-journal types, so the person does not see a subagent waiting; compress_history_f's own request is not retried; no config key or CLI flag for the three settings yet; the error text a person sees now ends with core's ' at .../Raider.pm line N.' and its body is cut at 500 characters (whole body on the error object).
+
+Committed as e6d902d. Transport-failure half (langertha#457) still open; link kept.
