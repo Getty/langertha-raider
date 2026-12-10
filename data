@@ -1,0 +1,34 @@
+---
+class: standard
+created: 2026-12-09T23:48:16Z
+id: 211
+priority: high
+started: 2026-12-10T04:40:44Z
+status: backlog
+tags:
+- engine
+- context
+- needs-adr
+- needs:langertha#453
+title: Context budget from the model context window, 48k when unknown, compact-and-retry
+  on a context-length error
+updated: 2026-12-10T05:59:37Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code. Today the application default is a fixed 40_000 tokens at threshold 0.7 whatever the model, and in-loop compaction drops the oldest tool exchanges without a summary. Wanted: budget = explicit config value, else the context window core knows for the model (core card to be filed), else a fixed minimum of 48_000 tokens. Auto-compaction shortly before the limit with a structured summary prompt. Safety net: a provider "context too long" error compacts and retries once. A fixed lower cap stays possible as an option for rate limits.
+
+Core need filed as langertha#453 (context window lookup). Core already has the error kind context_exceeded in Langertha::Error for the compact-and-retry half.
+
+ADR 0037 written (docs/adr/0037-context-budget-comes-from-the-model.md), in the working tree, not committed. Adds one thing not in the grilling: the old 40k was a rate-limit guard, so it becomes a separate optional cap. Left open: threshold value, name of the cap, lowering the fallback after context_exceeded.
+
+2026-12-10 02:26 ADR 0037 committed in 1de9ecb
+
+2026-12-10 04:57 Slice 1 (ADR 0037 §1, §2, §4) is ready for review; the card stays open for the later slices. Tree uncommitted, two new test files untracked (t/63_application_context_budget.t, t/97_raider_context_exceeded.t).
+Built: budget = explicit (constructor / max_context_tokens: / -o) > model window > 48000; cap max_context_tokens_cap (off by default, smaller wins); config explain lists max_context_tokens with its source and prints a 'context budget:' line; on context_exceeded the raid compacts (oldest tool exchanges, then a summary of the pre-raid history, aim: half the estimated size) and sends the turn again once per turn; event context.compacted (reason, dropped, summarized, tokens), not journaled; plugin_llm_call_failed only when the turn is given up. Both raider builders take the budget from Application::_raider_context_args(engine), so a subagent resolves for its own engine. Choices recorded as an addendum to ADR 0037 (worker's choices).
+Seam for langertha#453: Application::_model_context_window(engine). Today it knows one public source, Langertha::Role::ContextSize get_context_size (an engine told its context_size: ollama). Langertha::Manifest::Model carries no window; Langertha::Config::Engine models.*.context_window is parsed but has no reader.
+Still open of ADR 0037: §3 (structured summary prompt, staged shrinking via ADR 0038/k210, PreCompact/PostCompact, no silent dropping -- the threshold compaction still drops silently); lowering the fallback after a context_exceeded (not done, see addendum); the budget is fixed when a raider is built, so a later engine change on the same raider (override_engine after /effort, a model switch) keeps the old budget -- matters once langertha#453 answers per model.
+Also found: (1) for the core board: Langertha::Virtual::Rules::error gives a text/plain body, so a scripted error is classified by status only -- no kind such as context_exceeded can be simulated with Engine::Virtual (t/50 wraps virtual_reply to get one). (2) a context_exceeded carried in a 200 body (croaks in _read_tool_loop_reply, outside the model turn) is not caught by the safety net. (3) max_context_tokens: in a config file used to fall through to the engine constructor; it is now a raider key.
+
+2026-12-10 05:09 HANDOFF for the next session (2026-12-10): slice 1 (ADR 0037 sections 1, 2, 4) is UNCOMMITTED in the main checkout working tree — 13 modified files plus the untracked tests t/63_application_context_budget.t and t/97_raider_context_exceeded.t (need git add). The worker ran 16 targeted test files green; the reviewer's full-suite run was started but its result was not read before the session ended — re-run prove -I../langertha/lib -lr -It/lib t on this tree, then dispatch the release-manager (subject and Changes text are in the worker's note above). The system perl lacks HTML::TreeBuilder, IO::Prompt::Tiny, Net::Async::WebSearch, Schedule::Cron; they were in a throwaway local lib that may be gone. Card stays open after the commit: section 3 (structured summary prompt, PreCompact/PostCompact) and the model window from langertha#453 are left. The claim is still raider-worker; the worker session is gone — release it before the release-manager claims.
+
+2026-12-10 05:59 Slice 1 committed as 7a0962f (ADR 0037 sections 1, 2, 4: budget from max_context_tokens / model window / 48000, max_context_tokens_cap, compact-and-retry once on context_exceeded, context.compacted event). Left: section 3 (structured summary prompt, PreCompact/PostCompact); model window lookup from langertha#453; the budget is fixed when a raider is built, so a later model switch keeps the old one; a context_exceeded carried in a 200 body is not caught by the safety net.
