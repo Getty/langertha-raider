@@ -1,0 +1,27 @@
+---
+claimed_at: 2026-12-10T03:50:18Z
+claimed_by: raider-worker
+class: standard
+completed: 2026-12-10T03:50:08Z
+created: 2026-12-09T22:59:00Z
+id: 209
+priority: medium
+started: 2026-12-10T02:45:56Z
+status: done
+tags:
+- engine
+- claude-parity
+title: Reasoning effort / thinking control, with thinking blocks kept across tool
+  turns
+updated: 2026-12-10T03:50:18Z
+---
+
+Decided in the grilling of 2026-12-09. No effort or thinking knob exists in lib/ (flag, config or command). Wanted: a flag, a config key and /effort; thinking blocks preserved across tool turns within a raid. Step 1: langertha-llm-advisor — what core passes through per provider today (Anthropic thinking/effort, OpenAI reasoning effort, others) and whether format_tool_results echoes thinking blocks back. A core card if something is missing (skill langertha-coordination).
+
+Advisor 2026-12-10: no core change needed. Core has Role::ReasoningEffort (reasoning_effort, thinking_enabled, thinking_display; alias effort on Anthropic) and maps it per provider (Anthropic output_config.effort + adaptive thinking, OpenAI reasoning_effort, Gemini thinkingLevel). Thinking blocks survive tool turns: format_tool_results echoes the assistant content unchanged, signatures intact. Raider: set reasoning_effort on the engine it builds, fixed for a whole raid (changing it mid-raid invalidates the message cache and Anthropic silently turns thinking off inside a tool loop); check supports('reasoning_effort') and surface a silently dropped value (xhigh on 4.6, none on Claude; langertha#448). Risk: plugin_after_llm_response may rewrite the response before the echo — a plugin that touches content blocks breaks the signature rule.
+
+2026-12-10 02:59 Worker: implemented in worktree branch worktree-agent-a09bebf5fcb583b73 (uncommitted). --effort flag, reasoning_effort: config key (effort read as alias), effortLevel of the Claude settings (Claude layout, lowest), /effort [LEVEL] session-only from the next run on (engine rebuilt in begin_run, never inside a run), reasoning_effort in run.started and config explain. Found: core croaks at request build for an effort on Gemini 2.5 (supports() false), so EngineResolver builds an engine that does not support it without the effort. Subagents inherit (agent-file effort stays unused per ADR 0027). New test t/59_reasoning_effort.t green; full suite pending.
+
+2026-12-10 03:19 Done, uncommitted in worktree .claude/worktrees/agent-a09bebf5fcb583b73 (branch worktree-agent-a09bebf5fcb583b73, fast-forwarded to main 1de9ecb). --effort LEVEL, reasoning_effort: config key (effort as alias), effortLevel of the Claude settings (Claude layout only, lowest), /effort [LEVEL] session-only from the next run on; reasoning_effort in run.started (additive, ADR 0034) and in config explain; subagents inherit. An engine whose supports('reasoning_effort') is false is built without the effort (core croaks for it on Gemini 2.5) and the person is warned once; a level the model drops is reported via the engine's reasoning_kwargs. Raider.pm untouched. Verified: prove -I<core>/lib -lr -It/lib t: 239 files, 2092 tests, PASS; skipped t/168 (Skilletor stub), t/82 and t/live/* (live opt-in). New t/59_reasoning_effort.t incl. thinking blocks across a tool turn. Open for the dispatcher: core sends reasoning_effort to non-reasoning models on class-level engines (e.g. gpt-4o-mini) - candidate note for langertha#448; persisting /effort, per-agent effort (ADR 0027 says no) and a per-raider effort in the Hall are undecided.
+
+Committed f4685d6
