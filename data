@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-10T04:58:42Z
+id: 229
+priority: medium
+status: backlog
+tags:
+- subagent
+- cost
+title: A subagent's raider still embeds its session history although the main run
+  turned it off
+updated: 2026-12-10T04:58:42Z
+---
+
+Found by k205's differences table. ADR 0028 turns session embeddings off for the application's raider (no_session_embeddings from the session_embeddings setting); a subagent's raider is built without that argument, so the engine's auto-detection applies and it embeds its history whenever the engine can — embedding calls nobody asked for. ADR 0028 says nothing about subagents; t/176 exists around this. Decide: follow the main run (likely) or keep. With k205 the fix is one line in the shared argument list and removing the entry from the intended-differences list of t/177.
