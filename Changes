@@ -51,6 +51,18 @@ Revision history for Langertha-Raider
       also when the home is reached through a symbolic link, as the context
       does.
 
+    - Reasoning effort: --effort LEVEL (none, minimal, low, medium, high,
+      xhigh, max, or auto for the model's default), reasoning_effort: in
+      the config file or -o reasoning_effort=, effortLevel of the Claude
+      settings in the Claude layout, and /effort [LEVEL] in the REPL, which
+      applies from the next prompt on. The level is fixed for a whole run
+      and inherited by subagents. An engine or model that does not take it
+      is named once in a warning and the run goes on without it. config
+      explain lists reasoning_effort with its source; run.started of the
+      machine stream and the journal carries reasoning_effort when a level
+      is set (additive, format version 1). The engine of web_fetch_model
+      gets no reasoning_effort from the config.
+
   [Permissions]
     - An absolute path rule (//path) is also matched against the real path
       of its leading directories, as rules relative to the project and the

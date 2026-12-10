@@ -290,6 +290,7 @@ sub banner {
   }
   $line->('engine:   ', $app->engine_name);
   $line->('model:    ', $model);
+  $line->('effort:   ', $app->reasoning_effort) if length $app->reasoning_effort;
   $line->('api key:  ', $env_display);
   $line->('root:     ', $app->root);
   $line->('session:  ', $self->has_session ? $self->session->id.' ('.$self->session->path.')'

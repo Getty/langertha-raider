@@ -152,6 +152,8 @@ Options:
   -e, --engine NAME        anthropic, openai, deepseek, groq, mistral, gemini,
                            minimax, cerebras, openrouter, ollama (default: auto)
   -m, --model NAME         Model identifier (engine-specific cheap default)
+      --effort LEVEL       Reasoning effort: none, minimal, low, medium, high,
+                           xhigh, max, auto (config: reasoning_effort:)
   -k, --api-key KEY        API key (overrides *_API_KEY env var)
   -o, --option KEY=VALUE   Engine attribute (repeatable), e.g. -o temperature=0.2;
                            raider's own config keys (perl, packs=a,b, ...)
@@ -216,6 +218,7 @@ REPL slash commands:
 | `/permissions mode M`  | Switch the permission mode                          |
 | `/model [NAME]`        | Show or save the model for the next run             |
 | `/model list [FILTER]` | List models reported by the active engine           |
+| `/effort [LEVEL]`      | Show the reasoning effort, or set it from the next prompt on |
 | `/packs`               | List available packs and whether they are active    |
 | `/pack on/off NAME`    | Enable or disable a pack (`/pack NAME` toggles)     |
 | `!CMD`                 | Run `CMD` in the shell only; nothing goes to the model |

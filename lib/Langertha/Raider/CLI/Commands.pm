@@ -22,7 +22,7 @@ B<Internal module.> Its interface may change without notice.
 
 The slash commands of the F<raider> REPL (C</help>, C</clear>, C</metrics>,
 C</stats>, C</reload>, C</prompt>, C</skill>, C</skill-claude>, C</config>,
-C</permissions>, C</mcp>, C</model>, C</packs>, C</pack>). C</permissions> prints the
+C</permissions>, C</mcp>, C</model>, C</effort>, C</packs>, C</pack>). C</permissions> prints the
 permission mode with its source and every rule with its source, session
 rules included (ADR 0021); C</permissions mode MODE> switches the mode. Each command C</name> is the method
 C<cmd_name> (dashes become underscores) and gets the rest of the line as
@@ -270,6 +270,8 @@ sub cmd_help {
     '  /mcp reconnect [NAME] restart one MCP server (or all)',
     '  /model [NAME]         set+save model to the config file',
     '  /model list [FILTER]  list available models (optionally filtered)',
+    '  /effort [LEVEL]       show the reasoning effort, or set it from the next prompt on:',
+    '                        none, minimal, low, medium, high, xhigh, max, auto (the model default)',
     '  /packs                list all available packs and their state',
     '  /pack on NAME         enable a pack (toggle on)',
     '  /pack off NAME        disable a pack',
@@ -514,6 +516,46 @@ sub cmd_model {
   }
   $out->emit($out->c(meta => 'model saved: '), $out->c(title => $arg),
     $out->c(meta => ' (takes effect on next start)'), "\n");
+  return;
+}
+
+=method cmd_effort
+
+    $commands->cmd_effort('');       # /effort: the level in force
+    $commands->cmd_effort('high');   # /effort high
+
+The reasoning effort (L<Langertha::Raider::Application/reasoning_effort>).
+Without an argument it prints the level in force (C<auto> for none: the
+model's own default). With a level it sets it for this REPL, over the
+command line and the config, from the next prompt on -- a raid never
+changes its level (L<Langertha::Raider::Application/set_reasoning_effort>);
+C<auto> sets none. Nothing is saved: C<reasoning_effort:> in the config
+file is the lasting setting. When the engine takes no reasoning effort, or
+the model not this level, it says so
+(L<Langertha::Raider::Application/reasoning_effort_note>). Anything that is
+no level is an error and changes nothing.
+
+=cut
+
+sub cmd_effort {
+  my ( $self, $arg ) = @_;
+  my $app = $self->app;
+  my $out = $self->output;
+  my $show = sub { length $_[0] ? $_[0] : 'auto' };
+  if (length( $arg // '' )) {
+    my @levels = $app->engine_resolver->effort_levels;
+    return $out->say_error('usage: /effort [LEVEL] ('.join(', ', @levels).')')
+      unless $app->engine_resolver->is_effort_level($arg);
+    my $from = $show->( $app->reasoning_effort );
+    $app->set_reasoning_effort($arg);
+    $out->emit($out->c(meta => 'reasoning effort: '), $out->c(title => $from.' -> '.$show->( $app->reasoning_effort )),
+      $out->c(meta => ' (from the next prompt on)'), "\n");
+  }
+  else {
+    $out->emit($out->c(meta => 'reasoning effort: '), $out->c(title => $show->( $app->reasoning_effort )), "\n");
+  }
+  my $note = $app->reasoning_effort_note;
+  $out->say_meta('note: '.$note) if defined $note;
   return;
 }
 

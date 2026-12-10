@@ -1873,7 +1873,8 @@ sub _begin {
     message => $self->briefing->size_note,
   ) ) if $self->briefing->oversized;
   $self->_agent_started;
-  $self->event( 'run.started', engine => $app->engine_name, defined $model ? ( model => $model ) : () );
+  $self->event( 'run.started', engine => $app->engine_name, defined $model ? ( model => $model ) : (),
+    $self->_effort_field );
   return if $start && $start->stopped;
   my $context = $start ? $start->context : undef;
   $self->_set_sent_prompt( join "\n\n",
@@ -1883,13 +1884,23 @@ sub _begin {
   return;
 }
 
+# reasoning_effort of run.started: the level the subagent's engine was built
+# with (the caller's, Application/reasoning_effort), when it has one.
+sub _effort_field {
+  my ( $self ) = @_;
+  my $engine = $self->engine;
+  my $effort = $engine->can('has_reasoning_effort') && $engine->has_reasoning_effort ? $engine->reasoning_effort : undef;
+  return defined $effort && length $effort ? ( reasoning_effort => $effort ) : ();
+}
+
 # agent.started and the start of the journal of a continued run.
 sub _begin_resume {
   my ( $self, $message ) = @_;
   my $model = eval { $self->engine->chat_model };
   $self->_model($model);
   $self->_agent_started( resumed => JSON::MaybeXS->true );
-  $self->event( 'run.started', engine => $self->app->engine_name, defined $model ? ( model => $model ) : () );
+  $self->event( 'run.started', engine => $self->app->engine_name, defined $model ? ( model => $model ) : (),
+    $self->_effort_field );
   $self->event( 'message', role => 'user', content => $message );
   return;
 }

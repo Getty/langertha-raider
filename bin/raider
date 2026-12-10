@@ -116,8 +116,8 @@ across turns. With L<Term::ReadLine::Gnu> installed, line editing and
 persistent input history (F<~/.raider_history>) are enabled automatically —
 including across Ctrl-C interrupts. Slash commands available in the REPL:
 C</help>, C</clear>, C</metrics>, C</stats>, C</reload>, C</prompt>,
-C</skill>, C</skill-claude>, C</config>, C</model>, C</packs>, C</pack>,
-C</quit>.
+C</skill>, C</skill-claude>, C</config>, C</model>, C</effort>, C</packs>,
+C</pack>, C</quit>.
 
 Two more line prefixes run shell commands, with C<$SHELL -c> (C</bin/sh>
 without C<SHELL>) in the root (C<--root>); Ctrl-C while one runs ends the
@@ -256,6 +256,35 @@ C<anthropic>.
 The model. Without it, C<-o model=>, then C<model:> in F<.raider.yml>, then
 a cheap per-engine default (C<claude-haiku-4-5>, C<gpt-4o-mini>, ...), else
 the engine's own default. C<openrouter> needs one.
+
+=opt --effort LEVEL
+
+The reasoning effort: how much the model thinks before it answers. C<LEVEL>
+is C<none>, C<minimal>, C<low>, C<medium>, C<high>, C<xhigh> or C<max>, or
+C<auto> for none at all, which leaves the model at its own default (as
+without any setting). Anything else is a usage error. Without the flag:
+C<-o reasoning_effort=>, then C<reasoning_effort:> in the config file
+(F<.raider/config.yml>, else F<.raider.yml>, over F<~/.raider/config.yml>;
+top level, C<default:> or the engine's section), then C<effortLevel> of
+the Claude settings when the Claude layout is read (a value there that is
+no level is ignored). In C<-o> and the config file C<effort> is read where
+C<reasoning_effort> is not set; a value there that is no level is a
+configuration error. In the REPL C</effort LEVEL> sets it over all of them
+for that REPL, from the next prompt on, and C</effort> shows it; nothing is
+saved.
+
+The level is fixed for a whole run and is the same for the subagents the
+run starts (an C<effort> in an agent file is not used). Langertha
+translates it for the provider (C<output_config.effort> with adaptive
+thinking on Anthropic, C<reasoning_effort> on OpenAI, C<thinkingLevel> on
+Gemini, ...). An engine that takes no reasoning effort for its model
+(C<ollama>, C<gemini> with a 2.5 model) runs without one, and a level the
+model does not take (C<xhigh> on Claude 4.6, C<none> on any Claude) is not
+sent: F<raider> says so once on standard error (C<warning: ...>), C</effort>
+says it again, and the run goes on. What it cannot see is a level Langertha
+replaces by the nearest one the model has, and a level a subagent's own
+model does not take. C<raider config explain> lists C<reasoning_effort>
+with the place it came from.
 
 =opt -k, --api-key KEY
 
@@ -582,7 +611,8 @@ The types of version 1, with the fields each adds:
 =over
 
 =item C<run.started> -- the run begins: C<engine> and, when there is one,
-C<model>; C<session> (the session id) and C<run> (the run id within it,
+C<model>; C<reasoning_effort>, the level of C<--effort> and its other
+sources, missing when none is set; C<session> (the session id) and C<run> (the run id within it,
 C<r1>, C<r2>, ...), both missing with C<--no-session>; C<cwd>, the working
 directory (inside a worktree, the worktree); C<permission_mode>; C<tools>,
 the names of the tools the model is offered, in the order it gets them --

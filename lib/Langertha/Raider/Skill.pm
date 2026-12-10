@@ -214,6 +214,7 @@ and raider warns about the other.
 | `/mcp reconnect [NAME]`  | Restart one MCP server (all without a name)          |
 | `/model [NAME]`          | Save NAME as model to the config file (next start)   |
 | `/model list [FILTER]`   | List the engine's models                             |
+| `/effort [LEVEL]`        | Show the reasoning effort, or set it (next prompt)   |
 | `/packs`                 | List the packs and which are active                  |
 | `/pack on NAME`          | Enable a pack, reloads the mission                   |
 | `/pack off NAME`         | Disable a pack, reloads the mission                  |

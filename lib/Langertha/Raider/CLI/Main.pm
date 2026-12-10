@@ -227,6 +227,12 @@ Options:
                            (default: auto-detected from available *_API_KEY
                            env var — anthropic > openai > deepseek > ...)
   -m, --model NAME         Model identifier (engine-specific cheap default)
+      --effort LEVEL       Reasoning effort: none, minimal, low, medium, high,
+                           xhigh, max, or auto (the model's own default).
+                           Wins over -o reasoning_effort=, reasoning_effort:
+                           of the config file and effortLevel of the Claude
+                           settings. An engine or model that does not take
+                           it is told once; the run goes on without it
   -k, --api-key KEY        API key (overrides *_API_KEY env var)
       --provider HOST[:PORT] | https://HOST[:PORT] | ALIAS
                            Run on the model endpoint the provider's
@@ -391,6 +397,7 @@ sub parse_options {
       'provider-endpoint=s'   => \$opt{provider_endpoint},
       'allow-internal'        => \$opt{allow_internal},
       'm|model=s'             => \$opt{model},
+      'effort=s'              => \$opt{effort},
       'r|root=s'              => \$opt{root},
       'M|mission=s'           => \$opt{mission},
       'bare'                  => \$opt{bare},
@@ -455,6 +462,12 @@ sub parse_options {
     return;
   }
 
+  if (defined $opt{effort} && !$self->app_class->engine_resolver_class->is_effort_level($opt{effort})) {
+    $self->_warn("--effort: unknown level '".$opt{effort}."' (one of "
+      .join(', ', $self->app_class->engine_resolver_class->effort_levels).")\n");
+    return;
+  }
+
   my @machine = grep { $machine_flag{$_} } sort keys %MACHINE_FLAG;
   if (@machine > 1) {
     $self->_warn(join(', ', map { '--'.$_ } @machine).": only one machine output format at a time\n");
@@ -510,6 +523,7 @@ sub app_args {
   for my $key (qw( engine model root mission api_key trace perl detect max_iterations bare permission_mode skip_permissions )) {
     $args{$key} = $opt->{$key} if defined $opt->{$key};
   }
+  $args{reasoning_effort} = $opt->{effort}         if defined $opt->{effort};
   $args{trace}          = 0                        if $opt->{machine} && !defined $opt->{trace};
   $args{trace_out}      = $self->err               if $opt->{machine};
   $args{pack_names}     = $opt->{packs}            if @{ $opt->{packs} // [] };
@@ -750,13 +764,18 @@ sub run {
 
   # Unknown engine or an invalid detection rule: stop before anything runs.
   my $app = $self->app_class->new(%args);
-  unless (eval { $app->_engine_class; $app->packs; $app->configured_mcp->config->servers; 1 }) {
+  unless (eval { $app->_engine_class; $app->reasoning_effort; $app->packs; $app->configured_mcp->config->servers; 1 }) {
     $self->_warn($self->output->error_text($@)."\n");
     return EXIT_CONFIG;
   }
   # A legacy .raider.md next to .raider/instructions.md is not used, and
   # said so (ADR 0011), like the config file above.
   $self->_warn('warning: ignoring '.$_->{file}.': '.$_->{reason}."\n") for $app->instructions->ignored_files;
+  # A reasoning effort the engine or the model does not take: said once,
+  # here; the run goes on without it.
+  if (defined( my $note = $app->reasoning_effort_note )) {
+    $self->_warn('warning: '.$note."\n");
+  }
 
   if ($config_cmd) {
     $self->output->config_report($app->explain_config);

@@ -141,6 +141,7 @@ sub _build_engine_resolver {
     ( $explicit->{engine}  ? ( engine  => $self->engine_name ) : () ),
     ( $explicit->{model}   ? ( model   => $self->model )       : () ),
     ( $explicit->{api_key} ? ( api_key => $self->api_key )     : () ),
+    ( $self->_has_given_effort ? ( reasoning_effort => $self->_given_effort ) : () ),
     ( $self->has_provider  ? ( provider => $self->provider )   : () ),
   );
 }
@@ -209,6 +210,141 @@ has api_key => (
   lazy    => 1,
   builder => '_build_api_key',
 );
+
+=attr reasoning_effort
+
+    my $app = Langertha::Raider::Application->new(reasoning_effort => 'high');
+    my $effort = $app->reasoning_effort;   # 'high', or '' for none
+
+The reasoning effort the engines of this application are built with
+(L<Langertha::Role::ReasoningEffort/reasoning_effort>): C<none>,
+C<minimal>, C<low>, C<medium>, C<high>, C<xhigh> or C<max>; C<auto> as an
+argument, or anywhere below, sets none and leaves the model at its own
+default. Read, it is the level in force, or empty for none -- the first of:
+
+=over
+
+=item * the level of L</set_reasoning_effort> (the REPL's C</effort>),
+
+=item * the constructor argument (C<--effort>),
+
+=item * C<reasoning_effort> in L</engine_options> (C<-o reasoning_effort=>),
+
+=item * C<reasoning_effort:> in the config file, by its layers,
+
+=item * C<effortLevel> of the Claude settings, in the Claude layout
+(L<Langertha::Raider::Context::Settings/effort_level>); a value there that
+is no level is ignored.
+
+=back
+
+In the options and the config file C<effort>, the name
+L<Langertha::Engine::Anthropic> also takes, is read where
+C<reasoning_effort> is not set. A value that is no level croaks: the
+argument at construction, an option or a config value when it is read.
+
+The main engine, every subagent's engine (a subagent inherits the level;
+an C<effort> in an agent file is not acted on, ADR 0027) and the engine of
+a run's own C<model> get it at construction, so it is the same for a
+whole raid. Langertha maps it to the provider's wire. An engine that takes
+no reasoning effort for its model is built without one, and Langertha
+leaves out, without a word, a level the model does not take (C<xhigh> on
+Claude 4.6, C<none> on Claude); L</reasoning_effort_note> says so where
+raider can tell. The run goes on either way.
+
+=cut
+
+has _given_effort => (
+  is        => 'ro',
+  isa       => 'Str',
+  init_arg  => 'reasoning_effort',
+  predicate => '_has_given_effort',
+);
+
+# The level of set_reasoning_effort ('' for auto), and the level the engine
+# in use was built with -- begin_run compares the two.
+has _session_effort => ( is => 'rw', isa => 'Str', init_arg => undef, predicate => '_has_session_effort' );
+has _applied_effort => ( is => 'rw', isa => 'Str', init_arg => undef, predicate => '_has_applied_effort' );
+
+sub reasoning_effort {
+  my ($self) = @_;
+  return $self->_session_effort if $self->_has_session_effort;
+  my $resolver = $self->engine_resolver;
+  return $resolver->reasoning_effort if $self->_has_given_effort || $resolver->reasoning_effort_source;
+  my $claude = $self->_claude_effort;
+  return $claude ? $claude->{value} : '';
+}
+
+# effortLevel of the Claude settings in the Claude layout, as { value,
+# source } with a checked level ('' for auto), or nothing. A foreign file:
+# a value raider does not know is not an error.
+sub _claude_effort {
+  my ($self) = @_;
+  return unless $self->context->claude_layout;
+  my $settings = $self->context->settings or return;
+  my $entry = $settings->effort_level or return;
+  return unless $self->engine_resolver->is_effort_level( $entry->{value} );
+  return { value => $self->engine_resolver->checked_effort( $entry->{value}, 'effortLevel' ), source => $entry->{source} };
+}
+
+=method set_reasoning_effort
+
+    $app->set_reasoning_effort('high');
+    $app->set_reasoning_effort('auto');   # none: the model's own default
+
+Sets L</reasoning_effort> for the runs that begin from now on, over every
+other source. A run in progress keeps the level it began with: the engine
+is built anew, with the new level, when the next run begins
+(L</begin_run>) -- a level that changed inside a raid would invalidate the
+provider's message cache and, on Anthropic, switch thinking off inside a
+tool loop. Croaks for a value that is no level
+(L<Langertha::Raider::EngineResolver/effort_levels>).
+
+=cut
+
+sub set_reasoning_effort {
+  my ( $self, $level ) = @_;
+  croak 'Unknown reasoning effort '.( $level // '(undef)' ).' (one of '
+    .join( ', ', $self->engine_resolver->effort_levels ).')'
+    unless $self->engine_resolver->is_effort_level($level);
+  $self->_session_effort( $self->engine_resolver->checked_effort( $level, 'set_reasoning_effort' ) );
+  return;
+}
+
+=method reasoning_effort_note
+
+    my $note = $app->reasoning_effort_note;
+    # "engine ollama, model qwen3 takes no reasoning effort: 'high' is not sent"
+
+What a person should know about L</reasoning_effort> under this engine and
+model, or nothing: that the engine takes no reasoning effort for the model
+(L<Langertha::Raider::EngineResolver/engine_takes_effort>; it is then built
+without one), or that it is built with the
+level and sends nothing for it (its
+L<Langertha::Role::ReasoningEffort/reasoning_kwargs> are empty), which is
+how Langertha treats a level the model does not take. Asked of an engine
+built for the question, without tools; nothing when none can be built.
+Not seen from here: a level Langertha changes on the way (Gemini raising
+C<none> to its lowest level), one a subagent's other model does not take,
+and a dropped level next to a C<thinking_display> the engine still sends.
+
+=cut
+
+sub reasoning_effort_note {
+  my ($self) = @_;
+  my $effort = $self->reasoning_effort;
+  return unless length $effort;
+  my $resolver = $self->engine_resolver;
+  my $engine = eval { $resolver->build_engine( reasoning_effort => $effort ) } or return;
+  my $model = eval { $engine->chat_model };
+  my $on = 'engine '.$self->engine_name.( defined $model && length $model ? ', model '.$model : '' );
+  return $on." takes no reasoning effort: '".$effort."' is not sent"
+    unless $resolver->engine_takes_effort($engine);
+  return unless $engine->can('reasoning_kwargs');
+  my @sent = eval { $engine->reasoning_kwargs };
+  return if @sent || $@;
+  return $on." does not take reasoning effort '".$effort."': it is not sent";
+}
 
 =attr mission
 
@@ -2478,6 +2614,8 @@ sub BUILD {
       && !$self->permissions_class->is_mode($self->permission_mode);
   croak 'permission_mode and skip_permissions: only one of them'
     if $self->skip_permissions && $self->has_permission_mode && defined $self->permission_mode;
+  croak 'Unknown reasoning effort '.$self->_given_effort.' (one of '.join(', ', $self->engine_resolver_class->effort_levels).')'
+    if $self->_has_given_effort && !$self->engine_resolver_class->is_effort_level($self->_given_effort);
   $self->_explicit->{$_} = 1 for grep { exists $args->{$_} } qw( engine model api_key perl );
 }
 
@@ -2542,7 +2680,7 @@ has loop => (
   default => sub { IO::Async::Loop->new },
 );
 
-has _engine => (is => 'ro', lazy => 1, builder => '_build_engine');
+has _engine => (is => 'ro', lazy => 1, builder => '_make_engine', predicate => '_has_engine', clearer => '_clear_engine');
 has _raider => (is => 'ro', lazy => 1, builder => '_build_raider', predicate => '_has_raider');
 has _mcps   => (is => 'ro', lazy => 1, builder => '_build_mcps', predicate => '_has_mcps');
 
@@ -3209,18 +3347,21 @@ sub _web_fetch_answer_f {
 The engine that answers the C<prompt> of C<web_fetch> (ADR 0026): the run's
 own engine, or -- with C<web_fetch_model> in the config (F<.raider/config.yml>,
 the engine's section, C<-o web_fetch_model=>) -- the same engine, provider
-and key with that model, e.g. a smaller one. Built when first needed.
+and key with that model, e.g. a smaller one, and without a reasoning effort
+(L</reasoning_effort> is the agent's, not this side call's). Built when
+first needed.
 
 =cut
 
-has web_fetch_engine => (is => 'ro', lazy => 1, builder => '_build_web_fetch_engine', init_arg => undef);
+has web_fetch_engine => (is => 'ro', lazy => 1, builder => '_build_web_fetch_engine', init_arg => undef,
+  clearer => '_clear_web_fetch_engine');
 
 sub _build_web_fetch_engine {
   my ($self) = @_;
   my $model = $self->_load_yml_options->{web_fetch_model};
   return $self->_engine unless defined $model && !ref $model && length $model;
   my $resolver = $self->engine_resolver;
-  return $resolver->meta->clone_object($resolver, model => $model)->build_engine;
+  return $resolver->meta->clone_object($resolver, model => $model)->build_engine(reasoning_effort => '');
 }
 
 =attr scheduling
@@ -3888,9 +4029,30 @@ sub _remount_tool_servers {
   return 1;
 }
 
+# The main engine, and the reasoning effort it is built with: begin_run
+# builds it anew when set_reasoning_effort changed the level since.
+sub _make_engine {
+  my ($self) = @_;
+  $self->_applied_effort( $self->reasoning_effort );
+  return $self->_build_engine;
+}
+
 sub _build_engine {
   my ($self) = @_;
-  return $self->engine_resolver->build_engine(mcp_servers => $self->_mcps);
+  return $self->engine_resolver->build_engine(mcp_servers => $self->_mcps,
+    reasoning_effort => $self->reasoning_effort);
+}
+
+# Before a run: the engine built with another reasoning effort than the one
+# in force now (set_reasoning_effort) is replaced, never inside a run.
+sub _apply_reasoning_effort {
+  my ($self) = @_;
+  return unless $self->_has_engine && $self->_has_applied_effort;
+  return if $self->_applied_effort eq $self->reasoning_effort;
+  $self->_clear_engine;
+  $self->_clear_web_fetch_engine;
+  $self->_raider->override_engine( $self->_engine ) if $self->_has_raider;
+  return;
 }
 
 =method build_subagent_engine
@@ -3900,7 +4062,8 @@ sub _build_engine {
 The engine of a subagent (L<Langertha::Raider::Subagent>): the class and
 arguments of the main engine (L<Langertha::Raider::EngineResolver/build_engine>)
 over the subagent's own MCP clients, on the same loop. C<model> replaces
-the model when given; without, the subagent inherits it. The one place a
+the model when given; without, the subagent inherits it. The engine gets
+the L</reasoning_effort> in force, as the main engine does. The one place a
 subagent's engine comes from, so a subclass (or a test) can swap it.
 
 =cut
@@ -3908,13 +4071,15 @@ subagent's engine comes from, so a subclass (or a test) can swap it.
 sub build_subagent_engine {
   my ($self, %o) = @_;
   return $self->engine_resolver->build_engine(mcp_servers => $o{mcp_servers},
+    reasoning_effort => $self->reasoning_effort,
     defined $o{model} ? ( model => $o{model} ) : ());
 }
 
 # Engine constructor arguments (Langertha::Raider::EngineResolver/engine_args).
 sub _engine_args {
   my ($self) = @_;
-  return $self->engine_resolver->engine_args(mcp_servers => $self->_mcps);
+  return $self->engine_resolver->engine_args(mcp_servers => $self->_mcps,
+    reasoning_effort => $self->reasoning_effort);
 }
 
 # The plugins of the raider, as name + {args} pairs for
@@ -4301,11 +4466,14 @@ sub _with_resource_mentions {
 Starts a run as L</run_prompt> does, for a surface that drives L</run>
 itself: the run gets the next run id of C<session>, C<run.started> and
 C<run.state> C<running>. C<run.started> names C<engine> and C<model>,
+C<reasoning_effort> when a level is in force (L</reasoning_effort>),
 with a session its id (C<session>) and the run id (C<run>), C<cwd> (the
 L</working_root>), C<permission_mode>, C<tools> -- the names the model is
 offered, in order; left out while a configured MCP server has not connected
 yet, as before the first raid, since L</raid_f> starts them -- and
-C<raider_version> (ADR 0034). L</end_run> ends it. When the
+C<raider_version> (ADR 0034). L</end_run> ends it. When
+L</set_reasoning_effort> changed the level since the engine was built, the
+engine is built anew first. When the
 L</working_root> moved since the mission was compiled, the mission is
 compiled again first (L</reload_mission>), so it names the new working
 directory.
@@ -4352,6 +4520,8 @@ sub begin_run {
   my $resolved = defined $o{model} && !ref $o{model} && length $o{model}
     ? $self->resolve_run_model($o{model}) : {};
   my $run_model = $resolved->{model};
+  $self->_apply_reasoning_effort;
+  my $effort = $self->reasoning_effort;
   my $run = {
     session  => $session,
     run      => $session ? $session->next_run : undef,
@@ -4367,6 +4537,7 @@ sub begin_run {
   my $tools = eval { $self->raider->_tool_names_now };
   $self->event('run.started', engine => $self->engine_name,
     defined $run_model ? ( model => $run_model ) : $self->has_model ? ( model => $self->model ) : (),
+    length $effort ? ( reasoning_effort => $effort ) : (),
     $session ? ( session => $session->id, run => $run->{run} ) : (),
     cwd             => $self->working_root,
     permission_mode => $self->permissions->mode,
@@ -4770,8 +4941,9 @@ L</explain_config>, L</perl_tools_grant>, L</detection_state>,
 L</mission_source> and the pack sources. The keys are C<engine>,
 C<model>, C<api_key>, C<engine_options>, C<engine_options packs>,
 C<pack_names>, C<no_pack_names>, C<perl>, C<detect>, C<no_detect>,
-C<bare>, C<mission>, C<claude>, C<cli_skill_sources>, C<permission_mode>
-and C<skip_permissions>. A surface names its own
+C<bare>, C<mission>, C<claude>, C<cli_skill_sources>, C<permission_mode>,
+C<skip_permissions>, C<reasoning_effort> and C<session_effort> (the level
+of L</set_reasoning_effort>). A surface names its own
 way of setting them in L</source_labels>; without, the label is the key.
 
 =method source_labels
@@ -4796,7 +4968,7 @@ Where each effective setting came from, constructor arguments included.
 The shape of L<Langertha::Raider::Config/explain>, with C<source> (and
 C<shadowed>) naming an argument by its L</source_label> (the command line
 names its flags: C<-e>, C<-m>, C<-k>, C<-o>, C<--pack>, C<--perl>,
-C<--claude>, C<--openai/--skills>), a layer of the config file by its
+C<--claude>, C<--openai/--skills>, C<--effort>, C</effort>), a layer of the config file by its
 L<Langertha::Raider::Config/label> (C<.raider.yml>, C<.raider.yml default:>,
 C<.raider/config.yml openai:>), a layer of the home file
 F<~/.raider/config.yml> (C<home>, C<home default:>, C<home openai:>), an
@@ -4807,6 +4979,11 @@ are never included. Builds no engine. C<file> is the config file in use and
 C<ignored_files> the config files next to it that are not loaded
 (L<Langertha::Raider::Config/ignored_files>); C<home_file> is the home
 file, present only when it is loaded.
+
+C<reasoning_effort> is among C<values> when anything sets one
+(L</reasoning_effort>): the level as written at the place that wins
+(C<auto> for none), every other place in C<shadowed>, the Claude settings
+named as C<.claude/settings.json effortLevel>.
 
 C<detection> says whether pack detection runs (C<on>, or C<off> with what
 switched it off) and C<packs> is the
@@ -4900,6 +5077,7 @@ sub explain_config {
   my $env_key = defined $env_var && length($ENV{$env_var} // '') ? $env_var : undef;
   my $default_model = $self->engine_resolver->default_model_for_engine($engine);
   my $yml_key = $from_yml{api_key};
+  my $claude_effort = $self->_claude_effort;
 
   my @values = (
     $self->_explain_entry(engine => 'raider', [
@@ -4912,6 +5090,14 @@ sub explain_config {
       defined $opts->{model} ? [ $opt_label, $opts->{model} ] : undef,
       $from_yml{model},
     ], defined $default_model ? [ 'default', $default_model ] : undef),
+    $self->_explain_entry(reasoning_effort => 'engine', [
+      $self->_has_session_effort
+        ? [ $self->source_label('session_effort'), length $self->_session_effort ? $self->_session_effort : 'auto' ] : undef,
+      $self->_has_given_effort ? [ $self->source_label('reasoning_effort'), $self->_given_effort ] : undef,
+      ( map { defined $opts->{$_} ? [ $opt_label.' '.$_, $opts->{$_} ] : undef } qw( reasoning_effort effort ) ),
+      $from_yml{reasoning_effort},
+      $from_yml{effort},
+    ], $claude_effort ? [ $claude_effort->{source}.' effortLevel', length $claude_effort->{value} ? $claude_effort->{value} : 'auto' ] : undef),
     $self->_explain_entry(api_key => 'engine', [
       $explicit->{api_key} ? [ $self->source_label('api_key'), '(set)' ] : undef,
       defined $opts->{api_key} ? [ $opt_label, '(set)' ] : undef,
@@ -4927,7 +5113,7 @@ sub explain_config {
       ? ( detect => [ $self->source_label($self->detect ? 'detect' : 'no_detect'), $self->detect ? 1 : 0 ] ) : () ),
   );
   my %key = map { $_ => 1 } keys %$opts, keys %yml, keys %flag;
-  delete @key{qw( engine model api_key skills project_tools )};
+  delete @key{qw( engine model api_key reasoning_effort effort skills project_tools )};
   my @ignored = @{ $report->{ignored} };
   push @ignored, { key => $opt_label.' project_tools', reason => 'only ~/.raider/config.yml grants tools to projects' }
     if exists $opts->{project_tools};

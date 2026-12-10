@@ -29,7 +29,7 @@ The provider choice of L<Langertha::Raider::Application>: which engine
 in the environment, C<anthropic>), which model and API key it is built
 with, and the constructor arguments of the L<Langertha> engine class --
 the F<.raider.yml> engine options, the C<-o> engine options on top, and
-the model and key. Builds nothing but the engine itself.
+the model, key and reasoning effort. Builds nothing but the engine itself.
 
 With L</provider> (C<raider --provider>) the provider activation decides
 engine, engine class, model and URL instead, and the API key comes only
@@ -318,6 +318,126 @@ sub _build_api_key {
   return $ENV{$var} // '';
 }
 
+=method effort_levels
+
+    my @levels = $resolver->effort_levels;   # ('none', 'minimal', 'low', ...)
+
+The reasoning effort levels raider accepts: those of
+L<Langertha::Role::ReasoningEffort/reasoning_effort> (C<none>, C<minimal>,
+C<low>, C<medium>, C<high>, C<xhigh>, C<max>) and C<auto>, which sets none
+and leaves the model at its own default. Also callable on the class.
+
+=method is_effort_level
+
+    $resolver->is_effort_level('high');   # 1
+
+Whether a value is one of L</effort_levels>. Also callable on the class.
+
+=cut
+
+my @EFFORT_LEVELS = qw( none minimal low medium high xhigh max auto );
+
+sub effort_levels {
+  my ($self) = @_;
+  return @EFFORT_LEVELS;
+}
+
+sub is_effort_level {
+  my ( $self, $level ) = @_;
+  return 0 unless defined $level && !ref $level;
+  return scalar grep { $_ eq $level } $self->effort_levels;
+}
+
+=method checked_effort
+
+    my $effort = $resolver->checked_effort('high', '--effort');   # 'high'
+    my $none   = $resolver->checked_effort('auto', '--effort');   # ''
+
+A level of L</effort_levels> as the engine gets it: itself, or empty for
+C<auto> and for an empty value. Dies with C<Unknown reasoning effort> and
+C<$where> for anything else. Also callable on the class.
+
+=cut
+
+sub checked_effort {
+  my ( $self, $level, $where ) = @_;
+  return '' unless defined $level && ( ref $level || length $level );
+  die "Unknown reasoning effort '".( ref $level ? 'a '.lc( ref $level ) : $level )."' in ".$where   # die: the message is shown as is
+    .' (one of '.join( ', ', $self->effort_levels ).")\n"
+    unless $self->is_effort_level($level);
+  return $level eq 'auto' ? '' : $level;
+}
+
+=attr reasoning_effort
+
+The reasoning effort the engine is built with: one of L</effort_levels>
+without C<auto>, or empty for none (the model's own default). Defaults to
+C<reasoning_effort> in L</engine_options>, then C<reasoning_effort:> in
+F<.raider.yml>; in each, C<effort> -- the name L<Langertha::Engine::Anthropic>
+also takes -- is read when C<reasoning_effort> is not set. C<auto> at the
+place that decides gives none. An explicit C<reasoning_effort> (C<--effort>)
+always wins. A value that is no level dies, naming the place it came from.
+
+=cut
+
+has reasoning_effort => (
+  is      => 'ro',
+  isa     => 'Str',
+  lazy    => 1,
+  builder => '_build_reasoning_effort',
+);
+
+sub _build_reasoning_effort {
+  my ($self) = @_;
+  my $source = $self->reasoning_effort_source or return '';
+  return $self->checked_effort( $source->{value}, $source->{where} );
+}
+
+around BUILDARGS => sub {
+  my ( $orig, $class, @args ) = @_;
+  my $args = $class->$orig(@args);
+  $args->{reasoning_effort} = $class->checked_effort( $args->{reasoning_effort}, 'reasoning_effort' )
+    if exists $args->{reasoning_effort};
+  return $args;
+};
+
+=method reasoning_effort_source
+
+    my $source = $resolver->reasoning_effort_source;
+    # { value => 'high', where => '-o reasoning_effort', layer => 'cli', key => 'reasoning_effort' }
+    # { value => 'low', where => 'the config file, effort', layer => 'config', key => 'effort' }
+
+Where the default of L</reasoning_effort> comes from, unchecked: the first
+of C<reasoning_effort> and C<effort> in L</engine_options> (C<layer>
+C<cli>), then in F<.raider.yml> (C<layer> C<config>). Nothing when neither
+sets one.
+
+=cut
+
+sub reasoning_effort_source {
+  my ($self) = @_;
+  for my $from ( [ cli => $self->engine_options, '-o ' ],
+    [ config => $self->engine_yml_options, 'the config file, ' ] ) {
+    my ( $layer, $opts, $where ) = @$from;
+    for my $key (qw( reasoning_effort effort )) {
+      next unless defined $opts->{$key};
+      return { value => $opts->{$key}, where => $where.$key, layer => $layer, key => $key };
+    }
+  }
+  return;
+}
+
+=method has_reasoning_effort
+
+True when L</reasoning_effort> is a level; false when none is set.
+
+=cut
+
+sub has_reasoning_effort {
+  my ($self) = @_;
+  return length( $self->reasoning_effort ) ? 1 : 0;
+}
+
 =method api_key_env
 
 Name of the environment variable of the current engine's API key, for
@@ -379,17 +499,24 @@ Engine constructor arguments: F<.raider.yml> then C<-o> (C<-o> wins),
 raider's own keys left out, then C<%extra>. C<model> and C<api_key> go
 last: L</model> and L</api_key> already resolve flag over C<-o> over
 F<.raider.yml>, so an explicit C<-m> / C<-k> is never overwritten.
+C<reasoning_effort> is L</reasoning_effort> -- or the one in C<%extra>,
+where an empty or undefined value means none -- and never the unchecked
+C<reasoning_effort> / C<effort> of the options.
 
 =cut
 
 sub engine_args {
   my ( $self, %extra ) = @_;
+  my $effort = exists $extra{reasoning_effort}
+    ? $self->checked_effort( delete $extra{reasoning_effort}, 'reasoning_effort' )
+    : $self->reasoning_effort;
   my %args = (
     %{$self->engine_yml_options},
     %{$self->cli_engine_options},
     %extra,
   );
-  delete @args{qw( model api_key )};
+  delete @args{qw( model api_key reasoning_effort effort )};
+  $args{reasoning_effort} = $effort if length $effort;
   $args{api_key} = $self->api_key if length $self->api_key;
   $args{model}   = $self->model   if $self->has_model;
   if ($self->has_provider) {
@@ -412,16 +539,39 @@ Loads L</engine_class> and builds it with L</engine_args>; with
 L</provider> the engine connects to the checked address and its
 synchronous user agent follows no redirect. A C<model> given here
 replaces L</model> for this engine (a subagent's model, ADR 0020
-E<sect>5).
+E<sect>5), a C<reasoning_effort> L</reasoning_effort> (see
+L</engine_args>). An engine that takes no reasoning effort for its model
+(L</engine_takes_effort>) is built without one, so a level set for another
+engine or model never fails a request.
+
+=method engine_takes_effort
+
+    $resolver->engine_takes_effort($engine);   # 1
+
+Whether an engine takes a reasoning effort for the model it is built with:
+its C<supports('reasoning_effort')>
+(L<Langertha::Role::Capabilities/supports>). Also callable on the class.
 
 =cut
+
+sub engine_takes_effort {
+  my ( $self, $engine ) = @_;
+  return $engine->can('supports') && $engine->supports('reasoning_effort') ? 1 : 0;
+}
 
 sub build_engine {
   my ( $self, %extra ) = @_;
   my $model = delete $extra{model};
   my $class = $self->engine_class;
   Module::Runtime::require_module($class);
-  my $engine = $class->new($self->engine_args(%extra), defined $model ? ( model => $model ) : ());
+  my %args = ( $self->engine_args(%extra), defined $model ? ( model => $model ) : () );
+  my $engine = $class->new(%args);
+  # An engine that takes no reasoning effort for this model is built without
+  # one: Langertha drops it there, but croaks for it on Gemini 2.5.
+  if ( defined $args{reasoning_effort} && !$self->engine_takes_effort($engine) ) {
+    delete $args{reasoning_effort};
+    $engine = $class->new(%args);
+  }
   if ($self->has_provider && $engine->can('user_agent')) {
     # Not for the key (Langertha's agent strips it on another origin), and
     # no longer for another host (the pin refuses that hop, k141): for the
