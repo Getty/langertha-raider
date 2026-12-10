@@ -319,6 +319,23 @@ F<.raider.yml> keys (C<engine>, C<perl>, C<packs=a,b>, C<skills=a,b>,
 C<detect>, C<no_detect=a,b>, C<preferred_lib_target>, C<web_fetch_model>) configure raider
 instead and never reach the engine.
 
+Two of them steer prompt caching. C<prompt_cache> (C<on> / C<off>,
+C<true> / C<false>, C<1> / C<0>; C<prompt_cache:> in the config file)
+switches it: on, every request asks the provider to cache the prompt up to
+its last block, and the last tool carries a cache breakpoint of its own, so
+tools and system prompt stay cached when the conversation is compacted.
+Without the key it is on for the C<anthropic> engine and off for every
+other engine of the Anthropic wire (a C<--provider> endpoint of the
+C<anthropic> dialect), where C<-o prompt_cache=on> switches it on. The
+other providers cache on their own or not at all and are sent nothing.
+C<prompt_cache_ttl> is C<5m> or C<1h>, how long a cache entry lives;
+without it none is sent and the provider's default applies (5 minutes).
+Anything else in either key is a configuration error. Subagents get the
+same setting. C<raider config explain> lists C<prompt_cache> with the place
+it came from, and C</stats> shows the tokens read from and written to the
+cache -- a prompt shorter than the model's minimum (about 500 to 4000
+tokens) is never cached, without an error.
+
 =opt -r, --root DIR
 
 The working directory, default the current one. The file tools are

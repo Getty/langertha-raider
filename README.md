@@ -299,6 +299,13 @@ Two kinds of keys live in the file:
 - **Engine attributes** (`temperature`, `response_size`, `seed`, `model`, ...) go to
   the engine constructor. `-o key=value` on the command line overrides them (values
   are auto-coerced: `0.2` → Float, `4096` → Int, `true`/`false` → 1/0).
+  `prompt_cache` (`on`/`off`) and `prompt_cache_ttl` (`5m`, `1h`) steer prompt
+  caching: on by default on the `anthropic` engine, where the tools, the system
+  prompt and the conversation so far are read from the provider's cache instead of
+  being billed in full on every model call; off by default on other Anthropic-wire
+  endpoints (`--provider`), and not needed where the provider caches on its own
+  (OpenAI, DeepSeek, Gemini). `/stats` shows the tokens read from and written to
+  the cache.
 - **Raider's own keys** — `engine`, `perl`, `packs`, `skills`, `detect`,
   `no_detect`, `preferred_lib_target`, `web_fetch_model` (the model that answers
   `web_fetch` prompts), `project_tools` (home file only),

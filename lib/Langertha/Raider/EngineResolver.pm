@@ -29,7 +29,8 @@ The provider choice of L<Langertha::Raider::Application>: which engine
 in the environment, C<anthropic>), which model and API key it is built
 with, and the constructor arguments of the L<Langertha> engine class --
 the F<.raider.yml> engine options, the C<-o> engine options on top, and
-the model, key and reasoning effort. Builds nothing but the engine itself.
+the model, key, reasoning effort and prompt caching. Builds nothing but the
+engine itself.
 
 With L</provider> (C<raider --provider>) the provider activation decides
 engine, engine class, model and URL instead, and the API key comes only
@@ -438,6 +439,109 @@ sub has_reasoning_effort {
   return length( $self->reasoning_effort ) ? 1 : 0;
 }
 
+=method prompt_cache_source
+
+    my $source = $resolver->prompt_cache_source;
+    # { value => 'off', where => '-o prompt_cache', layer => 'cli' }
+
+Where an explicit C<prompt_cache> comes from, unparsed: L</engine_options>
+(C<layer> C<cli>), then F<.raider.yml> (C<layer> C<config>). Nothing when
+neither sets one.
+
+=cut
+
+sub prompt_cache_source {
+  my ($self) = @_;
+  for my $from ( [ cli => $self->engine_options, '-o ' ],
+    [ config => $self->engine_yml_options, 'the config file, ' ] ) {
+    my ( $layer, $opts, $where ) = @$from;
+    next unless defined $opts->{prompt_cache};
+    return { value => $opts->{prompt_cache}, where => $where.'prompt_cache', layer => $layer };
+  }
+  return;
+}
+
+=method prompt_cache_default
+
+    $resolver->prompt_cache_default;   # 1 for engine 'anthropic'
+
+Whether prompt caching is on when nothing configures it: only for
+Anthropic's own API, that is when L</engine_class> is
+L<Langertha::Engine::Anthropic> (or a subclass of it). The other engines
+of the Anthropic wire (L<Langertha::Engine::AnthropicBase>: C<--provider>
+endpoints of the C<anthropic> dialect, AKI, LM Studio, MiniMax, Moonshot)
+are not known to accept the request field and stay off until
+C<prompt_cache> is set. False for an engine class that does not load.
+
+=cut
+
+sub prompt_cache_default {
+  my ($self) = @_;
+  my $class = eval { $self->engine_class } or return 0;
+  return 0 unless eval { Module::Runtime::require_module($class); 1 };
+  return $class->isa('Langertha::Engine::Anthropic') ? 1 : 0;
+}
+
+=attr prompt_cache
+
+Whether the engine is built with prompt caching
+(L<Langertha::Role::PromptCache/prompt_cache>): C<prompt_cache> in
+L</engine_options> (C<-o prompt_cache=off>), then C<prompt_cache:> in
+F<.raider.yml>, each a boolean as L<Langertha::Raider::Config/parse_bool>
+reads it (C<on>/C<off>, C<true>/C<false>, C<1>/C<0>, ...), then
+L</prompt_cache_default>. A value that is no boolean croaks, naming the
+place it came from. It matters on the Anthropic wire only: the engines of
+the other wires cache on their own and are sent nothing.
+
+=cut
+
+has prompt_cache => (
+  is       => 'ro',
+  isa      => 'Bool',
+  init_arg => undef,
+  lazy     => 1,
+  builder  => '_build_prompt_cache',
+);
+
+sub _build_prompt_cache {
+  my ($self) = @_;
+  my $source = $self->prompt_cache_source or return $self->prompt_cache_default;
+  return $self->config->parse_bool( $source->{value}, 'prompt_cache in '.$source->{where} );
+}
+
+=attr prompt_cache_ttl
+
+How long a cache entry lives
+(L<Langertha::Role::PromptCache/prompt_cache_ttl>): C<5m> or C<1h>, from
+C<prompt_cache_ttl> in L</engine_options>, then C<prompt_cache_ttl:> in
+F<.raider.yml>; empty when neither sets one, and then none is sent and the
+provider's own default applies (5 minutes). Anything else dies, naming the
+place it came from.
+
+=cut
+
+has prompt_cache_ttl => (
+  is       => 'ro',
+  isa      => 'Str',
+  init_arg => undef,
+  lazy     => 1,
+  builder  => '_build_prompt_cache_ttl',
+);
+
+sub _build_prompt_cache_ttl {
+  my ($self) = @_;
+  for my $from ( [ $self->engine_options, '-o ' ], [ $self->engine_yml_options, 'the config file, ' ] ) {
+    my ( $opts, $where ) = @$from;
+    my $ttl = $opts->{prompt_cache_ttl};
+    next unless defined $ttl && ( ref $ttl || length $ttl );
+    die "Unknown prompt_cache_ttl '".( ref $ttl ? 'a '.lc( ref $ttl ) : $ttl )."' in ".$where   # die: the message is shown as is
+      ."prompt_cache_ttl (one of 5m, 1h)\n"
+      unless !ref $ttl && $ttl =~ /\A(?:5m|1h)\z/;
+    return $ttl;
+  }
+  return '';
+}
+
 =method api_key_env
 
 Name of the environment variable of the current engine's API key, for
@@ -501,7 +605,10 @@ last: L</model> and L</api_key> already resolve flag over C<-o> over
 F<.raider.yml>, so an explicit C<-m> / C<-k> is never overwritten.
 C<reasoning_effort> is L</reasoning_effort> -- or the one in C<%extra>,
 where an empty or undefined value means none -- and never the unchecked
-C<reasoning_effort> / C<effort> of the options.
+C<reasoning_effort> / C<effort> of the options. C<prompt_cache> is C<1>
+when L</prompt_cache> is on, with L</prompt_cache_ttl> when one is set, and
+neither is passed when it is off -- never the unparsed values of the
+options.
 
 =cut
 
@@ -515,8 +622,12 @@ sub engine_args {
     %{$self->cli_engine_options},
     %extra,
   );
-  delete @args{qw( model api_key reasoning_effort effort )};
+  delete @args{qw( model api_key reasoning_effort effort prompt_cache prompt_cache_ttl )};
   $args{reasoning_effort} = $effort if length $effort;
+  if ($self->prompt_cache) {
+    $args{prompt_cache}     = 1;
+    $args{prompt_cache_ttl} = $self->prompt_cache_ttl if length $self->prompt_cache_ttl;
+  }
   $args{api_key} = $self->api_key if length $self->api_key;
   $args{model}   = $self->model   if $self->has_model;
   if ($self->has_provider) {
@@ -542,7 +653,10 @@ replaces L</model> for this engine (a subagent's model, ADR 0020
 E<sect>5), a C<reasoning_effort> L</reasoning_effort> (see
 L</engine_args>). An engine that takes no reasoning effort for its model
 (L</engine_takes_effort>) is built without one, so a level set for another
-engine or model never fails a request.
+engine or model never fails a request. Prompt caching that is on only by
+default (L</prompt_cache_default>) is likewise left out for an engine that
+does not take it for its model (L</engine_takes_prompt_cache>); a
+configured C<prompt_cache> is passed as it is.
 
 =method engine_takes_effort
 
@@ -559,6 +673,21 @@ sub engine_takes_effort {
   return $engine->can('supports') && $engine->supports('reasoning_effort') ? 1 : 0;
 }
 
+=method engine_takes_prompt_cache
+
+    $resolver->engine_takes_prompt_cache($engine);   # 1
+
+Whether an engine takes the request field that switches prompt caching on,
+for the model it is built with: its C<supports('prompt_cache')>. Also
+callable on the class.
+
+=cut
+
+sub engine_takes_prompt_cache {
+  my ( $self, $engine ) = @_;
+  return $engine->can('supports') && $engine->supports('prompt_cache') ? 1 : 0;
+}
+
 sub build_engine {
   my ( $self, %extra ) = @_;
   my $model = delete $extra{model};
@@ -568,8 +697,14 @@ sub build_engine {
   my $engine = $class->new(%args);
   # An engine that takes no reasoning effort for this model is built without
   # one: Langertha drops it there, but croaks for it on Gemini 2.5.
-  if ( defined $args{reasoning_effort} && !$self->engine_takes_effort($engine) ) {
-    delete $args{reasoning_effort};
+  my @drop = (
+    ( defined $args{reasoning_effort} && !$self->engine_takes_effort($engine) ? 'reasoning_effort' : () ),
+    # Prompt caching that nobody configured goes only where the wire takes it.
+    ( $args{prompt_cache} && !$self->prompt_cache_source && !$self->engine_takes_prompt_cache($engine)
+      ? qw( prompt_cache prompt_cache_ttl ) : () ),
+  );
+  if (@drop) {
+    delete @args{@drop};
     $engine = $class->new(%args);
   }
   if ($self->has_provider && $engine->can('user_agent')) {

@@ -764,7 +764,7 @@ sub run {
 
   # Unknown engine or an invalid detection rule: stop before anything runs.
   my $app = $self->app_class->new(%args);
-  unless (eval { $app->_engine_class; $app->reasoning_effort; $app->packs; $app->configured_mcp->config->servers; 1 }) {
+  unless (eval { $app->_engine_class; $app->reasoning_effort; $app->prompt_cache; $app->packs; $app->configured_mcp->config->servers; 1 }) {
     $self->_warn($self->output->error_text($@)."\n");
     return EXIT_CONFIG;
   }

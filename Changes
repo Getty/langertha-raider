@@ -98,6 +98,17 @@ Revision history for Langertha-Raider
       failed" string. Connection failures and timeouts are not retried
       yet. Requires Langertha 0.507.
 
+    - Prompt caching is on by default for the anthropic engine: every
+      request asks for Anthropic's automatic caching, and the last tool
+      carries a cache breakpoint of its own, so tools and system prompt
+      stay cached when the conversation is compacted. prompt_cache:
+      (on/off) and prompt_cache_ttl: (5m, 1h) in the config file or with
+      -o change it; other Anthropic-wire endpoints (--provider) stay off
+      until prompt_cache is set, and the other providers are sent nothing.
+      Subagents get the same setting; config explain lists prompt_cache
+      with its source. Langertha::Raider adds the tool breakpoint for any
+      engine built with prompt_cache on the Anthropic wire.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a

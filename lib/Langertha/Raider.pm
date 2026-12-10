@@ -180,6 +180,15 @@ has engine => (
 Required. A Langertha engine instance with MCP servers configured.
 The engine must compose L<Langertha::Role::Tools>.
 
+An engine with prompt caching on
+(L<Langertha::Role::PromptCache/prompt_cache>) whose tools go out on the
+Anthropic wire gets one more cache breakpoint from the raid, on the last
+tool of every request (the same C<cache_control>, C<ttl> included, as the
+automatic one Langertha puts on the request): the tools and the mission
+stay cached when the conversation behind them is compacted. Nothing is
+added for an engine with caching off or on another wire, and a last tool
+that carries its own C<cache_control> keeps it.
+
 =cut
 
 has mission => (
@@ -2219,6 +2228,35 @@ sub _tool_names_now {
   return \@names;
 }
 
+# The tools as the engine's wire takes them. An engine with prompt caching on
+# (Langertha::Role::PromptCache) whose tools go out on the Anthropic wire gets
+# a cache breakpoint on the last tool, next to the automatic one core puts on
+# the request: tools and system prompt then stay cached when compaction
+# rewrites the messages (karr k206). The breakpoint sits on a copy made for
+# this engine, so the tool definitions and another engine's list never carry
+# it; a tool that brings its own cache_control keeps it.
+sub _format_tools {
+  my ( $self, $engine, $tools ) = @_;
+  my $formatted = $engine->format_tools($tools);
+  my $cache_control = $self->_tool_cache_control($engine) or return $formatted;
+  return $formatted unless ref $formatted eq 'ARRAY' && @$formatted;
+  my $last = $formatted->[-1];
+  return $formatted if ref $last ne 'HASH' || exists $last->{cache_control};
+  return [ @$formatted[ 0 .. $#$formatted - 1 ], { %$last, cache_control => $cache_control } ];
+}
+
+# The cache_control of an engine's requests -- what core sends at the top
+# level, ttl included -- when its tools are on the Anthropic wire; nothing
+# for every other engine and with caching off.
+sub _tool_cache_control {
+  my ( $self, $engine ) = @_;
+  return unless $engine->can('prompt_cache_kwargs') && $engine->can('tool_wire_format')
+    && $engine->tool_wire_format eq 'anthropic';
+  my %kwargs = $engine->prompt_cache_kwargs;
+  return unless ref $kwargs{cache_control} eq 'HASH';
+  return { %{ $kwargs{cache_control} } };
+}
+
 async sub _initialize_inline_mcp_f {
   my ( $self ) = @_;
   return if $self->has_inline_mcp;
@@ -2360,7 +2398,7 @@ async sub _raid_f {
   croak "No tools available (configure MCP servers, inline tools, or raider_mcp)"
     unless @$all_tools;
 
-  my $formatted_tools = $engine->format_tools($all_tools);
+  my $formatted_tools = $self->_format_tools($engine, $all_tools);
   my $model_params = $langfuse ? $self->_langfuse_model_parameters($engine) : undef;
 
   # Build new user messages
@@ -2680,7 +2718,7 @@ async sub _refresh_tools_f {
   my $engine = $self->active_engine;
   $state->{engine} = $engine;
   my ( $all_tools, $new_map, $new_sources ) = await $self->_gather_tools_f;
-  $state->{formatted_tools} = $engine->format_tools($all_tools);
+  $state->{formatted_tools} = $self->_format_tools($engine, $all_tools);
   $state->{tool_server_map} = $new_map;
   $state->{tool_sources} = $new_sources;
   $state->{tool_schemas} = $self->_tool_schemas($all_tools);

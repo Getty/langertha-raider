@@ -287,6 +287,28 @@ sub _claude_effort {
   return { value => $self->engine_resolver->checked_effort( $entry->{value}, 'effortLevel' ), source => $entry->{source} };
 }
 
+=method prompt_cache
+
+    my $ttl = $app->prompt_cache;   # '5m', '1h', 'on' or '' for off
+
+Whether the engines of the application -- the main one and those of its
+subagents -- are built with prompt caching, as a word: the configured
+lifetime (C<prompt_cache_ttl>), C<on> without one, empty when it is off.
+From C<prompt_cache> in L</engine_options> (C<-o prompt_cache=>), then
+C<prompt_cache:> in the config file, else on for the C<anthropic> engine
+and off for every other (L<Langertha::Raider::EngineResolver/prompt_cache>).
+A value that is no boolean, or a lifetime other than C<5m> and C<1h>,
+croaks. Builds no engine.
+
+=cut
+
+sub prompt_cache {
+  my ($self) = @_;
+  my $resolver = $self->engine_resolver;
+  return '' unless $resolver->prompt_cache;
+  return length $resolver->prompt_cache_ttl ? $resolver->prompt_cache_ttl : 'on';
+}
+
 =method set_reasoning_effort
 
     $app->set_reasoning_effort('high');
@@ -4985,6 +5007,10 @@ C<reasoning_effort> is among C<values> when anything sets one
 (C<auto> for none), every other place in C<shadowed>, the Claude settings
 named as C<.claude/settings.json effortLevel>.
 
+C<prompt_cache> is always among C<values>: as written where C<-o> or the
+config file sets it, else C<on> or C<off> with the source C<default>
+(L</prompt_cache>).
+
 C<detection> says whether pack detection runs (C<on>, or C<off> with what
 switched it off) and C<packs> is the
 L<Langertha::Raider::Packs::Collection/activation_report>: each pack with
@@ -5128,6 +5154,9 @@ sub explain_config {
     $fallback{$name} = [ $source->{source}, $source->{value} ];
     $no_candidates{$name} = 1 unless $source->{source} eq 'config';
   }
+  # prompt_cache always listed too: what the engine class gets by default.
+  $key{prompt_cache} = 1;
+  $fallback{prompt_cache} = [ 'default', $self->engine_resolver->prompt_cache_default ? 'on' : 'off' ];
   for my $key (sort keys %key) {
     my $applies_to = $self->config->is_app_key($key) ? 'raider' : 'engine';
     push @values, $self->_explain_entry($key, $applies_to, $no_candidates{$key} ? [] : [
