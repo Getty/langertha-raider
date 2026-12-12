@@ -35,7 +35,7 @@ L<Langertha::Raider::Hall>'s C<spawn> against the real binary, so a key
 that merely happens to be set in the test runner's own environment (a
 developer's shell, a CI secret meant for a different job) can never reach
 the child process. Live tests opt in to real engines explicitly instead
-(C<TEST_LIVE=1> plus a C<TEST_LANGERTHA_*_API_KEY>) and must not call this.
+(C<TEST_LANGERTHA_LIVE=1> plus a C<TEST_LANGERTHA_*_API_KEY>) and must not call this.
 
 =cut
 
