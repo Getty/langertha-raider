@@ -2,6 +2,7 @@
 .claude/	main
 CLAUDE.md	main
 OWNERS	main
+.ack.md	main
 .gitignore	main
 .worktreeinclude	main
 CONTEXT.md	main
