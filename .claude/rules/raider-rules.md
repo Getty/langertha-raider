@@ -17,6 +17,8 @@ content is never restated here: the agents get their skills force-loaded via `sk
 | Read-only research, audit, gap analysis, codebase sweep | `raider-worker` (say "read-only, change nothing") |
 | Provider reality before a plan or ADR (wire quirks, tool calling, models) — read-only | `langertha-llm-advisor` (shared, from core) |
 
+`OWNERS` (repo root) is the authoritative write map: before assigning and before review, look up every touched path in it; an unknown owner is fixed in `OWNERS` first.
+
 Behavior-relevant = runtime behavior, public API, the agent loop, MCP tool calling, CLI/Hall/ACP
 behavior, tests, performance. Pure prose docs and `Changes` notes are not.
 

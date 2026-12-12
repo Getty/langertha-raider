@@ -37,6 +37,8 @@ are in `.claude/rules/raider-rules.md`.
 | Read-only research, audit, gap analysis | `raider-worker` ("read-only, change nothing") |
 | Provider reality before a plan or ADR — read-only | `langertha-llm-advisor` (shared, from core) |
 
+`OWNERS` maps every path to its one write owner — look it up before delegating or reviewing.
+
 Every subagent is a team agent (`raider-*` or the shared `langertha-llm-advisor`) — never
 the built-in `general-purpose`/`Explore`/`Plan`.
 
