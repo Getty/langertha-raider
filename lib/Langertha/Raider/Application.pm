@@ -5460,7 +5460,7 @@ sub explain_config {
 # Langertha::Raider::ToolEffects, undef when the table does not know it.
 sub _tool_effects_report {
   my ($self) = @_;
-  my $n = 0;
+  my $n = scalar @{ $self->configured_mcp->clients };
   return [ map {
     my $source = 'engine:'.++$n;
     map { { name => $_->name, source => $source, effects => $self->_tool_effects_class->effects_for($_->name) } }
@@ -5470,6 +5470,8 @@ sub _tool_effects_report {
 
 sub _tool_effects_class { 'Langertha::Raider::ToolEffects' }
 
+# The configured MCP clients lead the engine's server list (_build_mcps), so
+# raider's own servers count on after them, as the gate numbers them (k222).
 sub _binding_class { 'Langertha::Raider::Provider::Binding' }
 
 # One entry per tool name that project_tools names or an active pack

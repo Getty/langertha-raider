@@ -70,6 +70,9 @@ Revision history for Langertha-Raider
       is set (additive, format version 1). The engine of web_fetch_model
       gets no reasoning_effort from the config.
 
+    - config explain names the same engine:N source for a tool as the
+      permission gate when MCP servers are configured.
+
   [Permissions]
     - An absolute path rule (//path) is also matched against the real path
       of its leading directories, as rules relative to the project and the
