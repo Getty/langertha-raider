@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T06:26:12Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:26:12Z
+created: 2026-12-15T05:20:53Z
+id: 244
+priority: medium
+started: 2026-12-15T05:25:40Z
+status: done
+tags:
+- binary
+- release
+title: build-binary.sh requires Syntax::Operator::Equ unconditionally; the build dies
+  when it is not installed
+updated: 2026-12-15T06:26:12Z
+---
+
+Found 2026-12-15 while verifying k192. scripts/build-binary.sh passes '-M Syntax::Operator::Equ' to pp with no check it is installed (added with k185). On a host without it, pp dies in 4 s: 'Cannot find module Syntax/Operator/Equ.pm (specified with -M)'. The current JSON::Schema::Modern (0.648) with core 0.507 does not load it at all, so t/306_binary_xs_modules.t passes without noticing. Options: (a) install it on the build host (the release workflow installs it from CPAN anyway); (b) move it into the script's existing '-M only if installed' loop, after confirming the release workflow still pulls it in through JSON::Schema::Modern. Recommendation: (b) — the binary should pack what is loaded, and a missing optional XS module must not stop a local build. Blocks the real build+verify of k192.
+
+2026-12-15 05:25 raider-binary-worker, option (b) + hub requirement, not committed, static checks only (no build): scripts/build-binary.sh -- Syntax::Operator::Equ moved from the fixed pp list into the '-M only if installed' loop, so it is packed exactly when installed. New guard before the loop: loads JSON::Schema::Modern, OpenAPI::Modern and every module below JSON::Schema::Modern:: (the glob set; vocabularies load lazily), and stops the build with 'JSON::Schema::Modern <ver> (<dir>) loads Syntax::Operator::Equ, which is not installed' when a load dies on Syntax/Operator/Equ.pm. XS::Parse::Infix stays unconditional (ships with XS::Parse::Keyword). scripts/verify-binary.sh step 3 -- Equ was loaded unconditionally, so a build without it would fail verify; now loaded only when the archive carries it. Checked: bash -n on both scripts clean; the guard's perl run alone -> 'ok 0.648' on this host, 'missing' against a fake JSON::Schema::Modern that uses Equ; the error branch exits 1 with the message; t/306 passes against the dev core. Release workflow: installed JSON::Schema::Modern 0.648 (and 0.644) and OpenAPI::Modern 0.147 META list no Syntax::Operator::Equ / XS::Parse::Infix in runtime requires/recommends/suggests, and loading the engine pulls no Syntax/* in. So cpanm --installdeps does not install Equ today and the binary does not need it. If a release of JSON::Schema::Modern lists it as a requirement, cpanm installs it as a dep and the loop packs it. The guard covers the remaining case (it gets loaded but nothing installed it). Open for test-writer: t/306 checks for a literal '-M Syntax::Operator::Equ' in build-binary.sh whenever the engines load it. With Equ now only in the loop's word list, that check fails on a host whose JSON::Schema::Modern loads Equ (it passes here because 0.648 does not). It should also accept modules named in the optional loop. Heavy build + verify-binary still to run (hub).
+
+2026-12-15 06:18 Done in tree: Equ in the -M-only-if-installed loop; build dies loudly when the installed JSON::Schema::Modern loads Equ and it is missing; verify-binary step 3 loads Equ only when packed; t/306 counts the optional loop (shown failing with Equ dropped). Build+verify on this host without Equ: verify: OK.
