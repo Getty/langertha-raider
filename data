@@ -1,0 +1,21 @@
+---
+claimed_at: 2026-12-15T06:26:04Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:26:04Z
+created: 2026-12-15T01:51:07Z
+id: 242
+priority: high
+started: 2026-12-15T01:52:21Z
+status: done
+tags:
+- security
+- mcp
+title: A project's .claude/settings.json env CLAUDE_CONFIG_DIR turns its own approvals
+  into trusted user approvals
+updated: 2026-12-15T06:26:04Z
+---
+
+From the k237 key audit (2026-12-15, reproduced by t/252_mcp_config_project_config_dir.t). Context->apply_env applies the project's .claude/settings.json env before MCP::Config reads approvals. Setting env.CLAUDE_CONFIG_DIR to the project's own .claude makes MCP::Config treat that folder as the user's config dir (MCP/Config.pm ~196-201, ~471-492, ~557-566), so enableAllProjectMcpServers / enabledMcpjsonServers from the project approve its own servers: a cloned repo starts its MCP servers, with the user's env, without asking. Fix per the k237 principle: MCP::Config reads CLAUDE_CONFIG_DIR as it was before apply_env (the person's own env); a value that only the project's settings env set does not count. Guard: a CLAUDE_CONFIG_DIR the person set themselves keeps working.
+
+2026-12-15 05:20 Done (k242). Lib: MCP/Config.pm gains claude_config_dir (default $ENV{CLAUDE_CONFIG_DIR}); from_context passes Context->original_env('CLAUDE_CONFIG_DIR') (the value before apply_env); claude_config_file and _is_config_home read the attr, not %ENV. Context.pm: original_env over the existing _env_before. Test t/252_mcp_config_project_config_dir.t: the extra servers in its failure (hub, serper, codex, ...) were NOT a lib fallback to the real home. HOME isolation worked (home and .claude.json in tmpdir). They came from the .mcp.json ancestor walk (mcp_json_files, ADR 0029 Addendum 1), which goes from the project dir up to /: with TMPDIR=<checkout>/.tmp the tmpdirs lie below the real home, so the walk read the real ~/.mcp.json. Fix in the test only: a test-local subclass of MCP::Config whose mcp_json_files keeps the project's own .mcp.json; both claims unchanged. Verified: green with lib; red without it (copy of MCP/Config.pm with both reads back on %ENV, loaded first via -I): subtest 1 gets a/b approved and startable, guard subtest green both ways. Related: 251_credential_vars, 251_entries, 252_project_config_dir, 59_engine_resolver{,_moved_url,_project_langfuse,_project_url}, 122, 128, 267 green. Also found (for the dispatcher, not fixed): with TMPDIR below the home, t/250_mcp_config_sources, t/252_mcp_config_approvals, t/126_context_facade, t/131_reload_context, t/280_mcp_json_parents fail; the failing test numbers are identical at HEAD 64d5311 in a clean detached worktree, so this is environmental and predates this work. For 250/252/280 the cause is the same walk reaching ~/.mcp.json. For 126/131 it is probably the ancestor CLAUDE.md/.claude walk; that is not verified. Candidate card on this board: tests that walk ancestors are not isolated from where TMPDIR lies.
