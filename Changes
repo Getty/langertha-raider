@@ -152,6 +152,11 @@ Revision history for Langertha-Raider
       call that passed plugin_before_tool_call, so plugins and the event
       stream see its result.
 
+    - The model.usage event carries input_includes_cache when the
+      provider's usage tells it; a subagent's subagent_tokens and the trace
+      token stats count the whole prompt, cached tokens included, on the
+      Anthropic wire.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a

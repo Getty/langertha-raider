@@ -3538,6 +3538,7 @@ sub _web_fetch_answer_f {
         output_tokens => $usage->output_tokens,
         defined $usage->cached_tokens      ? ( cache_read_tokens  => $usage->cached_tokens )      : (),
         defined $usage->cache_write_tokens ? ( cache_write_tokens => $usage->cache_write_tokens ) : (),
+        defined $usage->input_includes_cache ? ( input_includes_cache => $usage->input_includes_cache ? 1 : 0 ) : (),
       );
       $app->note_usage(%usage);
       $app->event('model.usage', %usage);

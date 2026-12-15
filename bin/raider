@@ -685,7 +685,9 @@ C<model>, C<input_tokens>, C<output_tokens> and, when the provider reports
 them, C<cache_read_tokens> and C<cache_write_tokens>. The counts are the
 provider's own: on the OpenAI-style wires the cache counts are part of
 C<input_tokens>, on the Anthropic wire they are counted beside it, so the
-whole prompt there is the sum of the three.
+whole prompt there is the sum of the three. C<input_includes_cache> says
+which, when the provider's usage tells: C<1> when the cache counts are part
+of C<input_tokens>, C<0> when they are beside it; absent when unknown.
 
 =item C<model.retry> -- a model request failed with an error worth another
 try (a rate limit, an overloaded or failing provider) and is sent again

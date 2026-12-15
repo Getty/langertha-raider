@@ -11,6 +11,7 @@ use Path::Tiny;
 use Scalar::Util qw( blessed refaddr weaken );
 use Time::HiRes ();
 use Langertha::Raider;
+use Langertha::Usage;
 use Langertha::Raider::AgentTools;
 use Langertha::Raider::Briefing;
 use Langertha::Raider::FileTools::ReadState;
@@ -1658,20 +1659,40 @@ sets its C<subagent_tokens>.
 sub event {
   my ( $self, $type, %payload ) = @_;
   $self->_tool_uses( $self->_tool_uses + 1 ) if $type eq 'tool.call';
-  $self->_last_tokens( ( $payload{input_tokens} // 0 ) + ( $payload{output_tokens} // 0 ) )
+  $self->_last_tokens( $self->_usage_tokens(%payload) )
     if $type eq 'model.usage' && ( $payload{purpose} // 'chat' ) eq 'chat';
   my $app = $self->app or return;
   $self->_append( $type, run => $self->_run_id, %payload ) if $app->is_journal_type($type);
   return;
 }
 
+# The whole prompt plus the output of a model.usage payload: the cache
+# counts are added where the wire counts them beside input_tokens
+# (input_includes_cache 0, Anthropic), by the raider's own rule (k224).
+sub _usage_tokens {
+  my ( $self, %payload ) = @_;
+  my $usage = $self->usage_class->new(
+    input_tokens         => $payload{input_tokens} // 0,
+    cached_tokens        => $payload{cache_read_tokens},
+    cache_write_tokens   => $payload{cache_write_tokens},
+    input_includes_cache => $payload{input_includes_cache},
+  );
+  return $self->raider_class->_usage_prompt_tokens($usage) + ( $payload{output_tokens} // 0 );
+}
+
+sub raider_class { 'Langertha::Raider' }
+
+sub usage_class { 'Langertha::Usage' }
+
 =method usage_pairs
 
     my $pairs = $sub->usage_pairs;   # [ subagent_tokens => 1200, tool_uses => 4, duration_ms => 5300 ]
 
 The usage of the current (or last) run, in the order the result and the
-notification show it (ADR 0027 E<sect>2): C<subagent_tokens> -- input plus
-output tokens of the subagent's last model call that reported usage, from
+notification show it (ADR 0027 E<sect>2): C<subagent_tokens> -- the whole
+prompt (on the Anthropic wire input plus the cache reads and writes counted
+beside it) plus the output tokens of the subagent's last model call that
+reported usage, from
 its C<model.usage> event (the one the application's token ledger counts,
 ADR 0026), C<0> before any --, C<tool_uses> -- the tool calls of this run --,
 C<duration_ms> -- its wall clock.

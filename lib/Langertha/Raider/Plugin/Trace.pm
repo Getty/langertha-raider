@@ -8,6 +8,7 @@ use Future::AsyncAwait;
 use Term::ANSIColor qw( colored );
 use JSON::MaybeXS ();
 use IO::Async::Timer::Periodic;
+use Langertha::Raider;
 use Langertha::Usage;
 
 extends 'Langertha::Plugin';
@@ -75,7 +76,9 @@ has max_value_length => (
 
 Running cumulative hashref: C<{ prompt, completion, total, calls }>.
 Updated after every LLM response; read via the C<token_stats> accessor or
-through L<Langertha::Raider::CLI/token_stats>.
+through L<Langertha::Raider::CLI/token_stats>. C<prompt> is the whole
+prompt: on the Anthropic wire, where the cache reads and writes are counted
+beside the input tokens, they are added (and to C<total>).
 
 =cut
 
@@ -84,6 +87,8 @@ has token_stats => (
   isa     => 'HashRef',
   default => sub { { prompt => 0, completion => 0, total => 0, calls => 0 } },
 );
+
+sub raider_class { 'Langertha::Raider' }
 
 =attr loop
 
@@ -200,10 +205,13 @@ async sub plugin_after_llm_response {
 
   my $usage = Langertha::Usage->from_raw($data);
   if ($usage) {
+    # The whole prompt, cache counts included where the wire counts them
+    # beside input_tokens (Anthropic), by the raider's own rule (k224).
+    my $prompt = $self->raider_class->_usage_prompt_tokens($usage);
     my $s = $self->token_stats;
-    $s->{prompt}     += $usage->input_tokens;
+    $s->{prompt}     += $prompt;
     $s->{completion} += $usage->output_tokens;
-    $s->{total}      += $usage->total_tokens;
+    $s->{total}      += $usage->total_tokens + $prompt - $usage->input_tokens;
     $s->{calls}++;
   }
 

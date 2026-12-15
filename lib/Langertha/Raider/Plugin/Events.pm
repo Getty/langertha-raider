@@ -59,7 +59,9 @@ when the provider reports them, C<cache_read_tokens> and
 C<cache_write_tokens> (ADR 0026). The counts are the provider's own:
 on the OpenAI-style wires the cache counts are part of C<input_tokens>, on
 the Anthropic wire they are counted beside it, so the whole prompt there is
-the sum of the three.
+the sum of the three. C<input_includes_cache> says which, when the usage
+tells (L<Langertha::Usage/input_includes_cache>): C<1> for part of,
+C<0> for beside; absent when it is not known.
 
 =back
 
@@ -95,6 +97,7 @@ async sub plugin_after_llm_response {
       output_tokens => $usage->output_tokens,
       defined $usage->cached_tokens      ? ( cache_read_tokens  => $usage->cached_tokens )      : (),
       defined $usage->cache_write_tokens ? ( cache_write_tokens => $usage->cache_write_tokens ) : (),
+      defined $usage->input_includes_cache ? ( input_includes_cache => $usage->input_includes_cache ? 1 : 0 ) : (),
     );
   }
   return $data;
