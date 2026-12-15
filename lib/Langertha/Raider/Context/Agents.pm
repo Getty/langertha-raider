@@ -182,18 +182,22 @@ EOM
 
 =method explore_description
 
+The description of the built-in C<Explore>, Claude Code's word for word.
+
 =method plan_description
 
-The descriptions of the built-ins C<Explore> and C<Plan>, Claude Code's
-word for word.
+The description of the built-in C<Plan>, Claude Code's word for word.
 
 =method explore_body
 
+The instructions of C<Explore>, after Claude Code's prompt for it in
+raider's tool names: a read-only file-search specialist.
+
 =method plan_body
 
-Their instructions, after Claude Code's prompts for these agents in
-raider's tool names: C<Explore> a read-only file-search specialist,
-C<Plan> a read-only architect that ends with the critical files.
+The instructions of C<Plan>, after Claude Code's prompt for it in
+raider's tool names: a read-only architect that ends with the critical
+files.
 
 =cut
 
