@@ -4412,7 +4412,6 @@ sub _build_raider {
     shell        => [ recipient => 'main', detached => 0,
       working_directory => sub { $app ? $app->working_root : undef } ],
     on_iteration => sub { $app ? [ $app->_take_main_messages ] : undef },
-    own          => [ no_session_embeddings => $self->session_embeddings->{enabled} ? 0 : 1 ],
   ));
 }
 
@@ -4428,7 +4427,8 @@ sub _build_raider {
 #   agent_tools      agent and send_message as asynchronous tools
 #   shell            the arguments of _shell_async_tools
 #   on_iteration     the run's source of queued messages
-#   own              arguments only this raider gets
+# Session embeddings follow the application's setting for every raider of it,
+# a subagent's included (ADR 0028, k229).
 sub _raider_args {
   my ($self, %o) = @_;
   my @plugins = @{ $o{plugins} };
@@ -4444,7 +4444,7 @@ sub _raider_args {
     $self->_raider_context_args($o{engine}),
     (@plugins ? (plugins => \@plugins) : ()),
     on_iteration               => $o{on_iteration},
-    @{ $o{own} // [] },
+    no_session_embeddings      => $self->session_embeddings->{enabled} ? 0 : 1,
   );
 }
 
@@ -4452,7 +4452,8 @@ sub _raider_args {
 
     my $grant = $app->session_embeddings;    # { enabled => 0, reason => ... }
 
-Whether the raider embeds its session history (L<Langertha::Raider/no_session_embeddings>,
+Whether every raider of the application -- the main one and its subagents --
+embeds its session history (L<Langertha::Raider/no_session_embeddings>,
 ADR 0028): only when a tool that reads the vectors, C<session_history> or
 C<raider_session_history>, is mounted. The application mounts none, so each
 message would cost an embedding request nothing uses -- noise, cost and, with a

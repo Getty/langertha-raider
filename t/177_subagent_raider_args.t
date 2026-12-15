@@ -21,11 +21,10 @@ delete @ENV{qw( RAIDER_HALL_SOCKET RAIDER_PACK_DIRS )};
 # (Langertha::Raider::Application's _raider_args). An argument that one of
 # the two builders adds on its own is drift, unless it is named here with
 # its reason.
-my %MAIN_ONLY = (
-  # ADR 0028 decides it for the application's raider; a subagent's raider
-  # keeps the engine's auto-detection (t/176). Whether it should is open.
-  no_session_embeddings => 1,
-);
+# ADR 0028 decides session embeddings for the application's raider, and a
+# subagent's raider is built by the same application: it follows the
+# application's session_embeddings setting, so nothing is main-only (k229).
+my %MAIN_ONLY = ();
 my %SUBAGENT_ONLY = ();
 
 # Every Langertha::Raider built, by its constructor arguments.
@@ -77,6 +76,8 @@ for my $layout ( [ 'Claude layout', claude => 1 ], [ 'native layout', claude => 
       'the subagent gets every argument of the main raider but the named ones' );
     is( [ sort grep { !exists $main->{$_} } keys %$child ], [ sort keys %SUBAGENT_ONLY ],
       'the subagent gets no argument the main raider lacks but the named ones' );
+    is( $child->{no_session_embeddings}, $main->{no_session_embeddings}, 'and the same session embeddings setting' );
+    ok( $child->{no_session_embeddings}, 'off: no history tool is mounted (ADR 0028)' );
     ok( exists $main->{_tool_hook}, 'the tool hook is one of them' ) if $a{claude};
   };
 }
