@@ -79,15 +79,23 @@ sub stub_engine {
 
     ok(!alive($pid), 'gone');
 
-True while C<$pid> is a live process, read from F</proc> (a zombie counts
-as gone: it has ended and only waits for init to reap it).
+True while C<$pid> is a live process. Where F</proc/$pid/stat> is readable a
+zombie counts as gone (it has ended and only waits to be reaped). Where it
+is not readable (a procfs without C<stat>, as on DragonFly) the answer comes
+from C<kill 0>: a pid that can be signalled, or that exists but is not ours
+(C<EPERM>), is alive. The procfs directory is C<$Test::Raider::StubEngine::PROC_DIR>
+(F</proc>), so a test can point it at a directory without C<stat> files.
 
 =cut
 
+our $PROC_DIR = '/proc';
+
 sub alive {
   my ( $pid ) = @_;
-  my $stat = eval { path('/proc', $pid, 'stat')->slurp } // return 0;
-  return substr($stat, rindex($stat, ')') + 2, 1) ne 'Z';
+  my $stat = eval { path( $PROC_DIR, $pid, 'stat' )->slurp };
+  return substr( $stat, rindex( $stat, ')' ) + 2, 1 ) ne 'Z' if defined $stat;
+  return 1 if kill 0, $pid;
+  return $!{EPERM} ? 1 : 0;
 }
 
 1;
