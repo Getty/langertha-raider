@@ -3,11 +3,11 @@
 use strict;
 use warnings;
 use Test2::V0;
+use lib 't/lib';
 use Test::Raider::Util qw( tmpdir );
 use IO::Async::Loop;
 use JSON::MaybeXS ();
 use Path::Tiny;
-use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
 use Test::Raider::MCPHTTP;
 use Langertha::Raider::MCP::Config;

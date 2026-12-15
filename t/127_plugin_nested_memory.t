@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use Test2::V0;
 use File::Temp qw( tempdir );
+use lib 't/lib';
 use Test::Raider::Util qw( tmpdir );
 use Path::Tiny;
 use Langertha::Raider::Context;

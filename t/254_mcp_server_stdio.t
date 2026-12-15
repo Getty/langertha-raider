@@ -3,13 +3,13 @@
 use strict;
 use warnings;
 use Test2::V0;
+use lib 't/lib';
 use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use IO::Async::Loop;
 use JSON::MaybeXS ();
 use Path::Tiny;
 use Time::HiRes ();
-use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
 use Langertha::Raider::MCP;
 use Langertha::Raider::MCP::Config;

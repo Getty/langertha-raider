@@ -3,6 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
+use lib 't/lib';
 use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use JSON::MaybeXS ();
