@@ -5,6 +5,7 @@ use Moose;
 use namespace::autoclean;
 use Carp qw( croak );
 use Module::Runtime ();
+use Langertha::Config ();
 
 =head1 SYNOPSIS
 
@@ -300,6 +301,15 @@ API key for the engine. Defaults to C<api_key> in L</engine_options>, then
 C<api_key:> in F<.raider.yml>, then the engine's environment variable
 (L</env_var_for_engine>). An explicit C<api_key> always wins.
 
+A key from the environment variable is not passed to the engine when
+Langertha moves the engine's url (L</url_moved_by_langertha>): then
+L</engine_args> carries no C<api_key> and the engine class reads its own
+key, which Langertha does not send to a moved url unless it is the engine's
+own C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_API_KEY>. An explicit key (the
+constructor's C<api_key>, C<-k>, C<-o api_key=>, C<api_key:> in
+F<.raider.yml>) is the caller's choice and is passed to whatever url the
+engine has.
+
 =cut
 
 has api_key => (
@@ -309,14 +319,75 @@ has api_key => (
   builder => '_build_api_key',
 );
 
+# Set in BUILDARGS: api_key came from the constructor (-k), not the builder.
+has _api_key_given => (
+  is      => 'ro',
+  isa     => 'Bool',
+  default => 0,
+);
+
 sub _build_api_key {
   my ($self) = @_;
   return $self->engine_options->{api_key} // '' if $self->has_provider;
-  my $configured =$self->engine_options->{api_key} // $self->engine_yml_options->{api_key};
+  my $configured = $self->_configured_api_key;
   return $configured if defined $configured;
   my $var = $self->env_var_for_engine($self->engine_name);
   return '' unless $var;
   return $ENV{$var} // '';
+}
+
+sub _configured_api_key {
+  my ($self) = @_;
+  return $self->engine_options->{api_key} // $self->engine_yml_options->{api_key};
+}
+
+# The key is the environment's, not the caller's: neither the constructor,
+# -o api_key= nor .raider.yml set one.
+sub _api_key_from_env {
+  my ($self) = @_;
+  return 0 if $self->has_provider || $self->_api_key_given;
+  return defined $self->_configured_api_key ? 0 : 1;
+}
+
+=method langertha_config_class
+
+The class raider asks where Langertha takes an engine's url from:
+L<Langertha::Config>.
+
+=cut
+
+sub langertha_config_class { 'Langertha::Config' }
+
+=method url_moved_by_langertha
+
+    my $moved = $resolver->url_moved_by_langertha(\%engine_args);
+
+True when the engine is built without a C<url> in C<%engine_args> and
+Langertha sets one itself: from C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_URL>, or
+from C<engine.base_url> in the engine's configuration file (the hand-written
+or generated one, C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_CONFIG>, or the
+C<config_file> in C<%engine_args>) -- the same order the engine's
+constructor follows. A configuration file Langertha refuses counts as moved:
+the engine croaks on it anyway, and no key goes out before that. A url set
+there that equals the engine's built-in one counts as moved too (Langertha
+has no public reader for that on the class).
+
+=cut
+
+sub url_moved_by_langertha {
+  my ( $self, $args ) = @_;
+  return 0 if $args && exists $args->{url};
+  my $config = $self->langertha_config_class;
+  my $class  = $self->engine_class;
+  my $url    = $ENV{ $config->env_var( $class, 'URL' ) };
+  return 1 if defined $url && length $url;
+  my $base_url;
+  eval {
+    $base_url = $config->instance->engine_config( $class,
+      config_file => $args ? $args->{config_file} : undef )->engine_settings->{base_url};
+    1;
+  } or return 1;
+  return defined $base_url ? 1 : 0;
 }
 
 =method effort_levels
@@ -397,6 +468,7 @@ sub _build_reasoning_effort {
 around BUILDARGS => sub {
   my ( $orig, $class, @args ) = @_;
   my $args = $class->$orig(@args);
+  $args->{_api_key_given} = 1 if defined $args->{api_key};
   $args->{reasoning_effort} = $class->checked_effort( $args->{reasoning_effort}, 'reasoning_effort' )
     if exists $args->{reasoning_effort};
   return $args;
@@ -602,7 +674,9 @@ sub cli_engine_options {
 Engine constructor arguments: F<.raider.yml> then C<-o> (C<-o> wins),
 raider's own keys left out, then C<%extra>. C<model> and C<api_key> go
 last: L</model> and L</api_key> already resolve flag over C<-o> over
-F<.raider.yml>, so an explicit C<-m> / C<-k> is never overwritten.
+F<.raider.yml>, so an explicit C<-m> / C<-k> is never overwritten. A key
+L</api_key> took from the environment is left out when
+L</url_moved_by_langertha>: the engine class then reads its key itself.
 C<reasoning_effort> is L</reasoning_effort> -- or the one in C<%extra>,
 where an empty or undefined value means none -- and never the unchecked
 C<reasoning_effort> / C<effort> of the options. C<prompt_cache> is C<1>
@@ -628,7 +702,9 @@ sub engine_args {
     $args{prompt_cache}     = 1;
     $args{prompt_cache_ttl} = $self->prompt_cache_ttl if length $self->prompt_cache_ttl;
   }
-  $args{api_key} = $self->api_key if length $self->api_key;
+  $args{api_key} = $self->api_key
+    if length $self->api_key
+    && !( $self->_api_key_from_env && $self->url_moved_by_langertha( \%args ) );
   $args{model}   = $self->model   if $self->has_model;
   if ($self->has_provider) {
     my $address = $self->provider->{connect_address};

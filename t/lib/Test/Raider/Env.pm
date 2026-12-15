@@ -28,7 +28,9 @@ C<LANGERTHA_*_API_KEY> alternates, and any engine added to
 L<Langertha::Raider::CLI/env_var_for_engine> or autodetection later, since
 the whole family follows that naming convention) plus the token/base-URL
 envs that don't fit that pattern (C<HF_TOKEN>, C<REPLICATE_API_TOKEN>,
-C<OLLAMA_URL>, C<WHISPER_URL>).
+C<OLLAMA_URL>, C<WHISPER_URL>), and every C<LANGERTHA_ENGINE_*> variable
+(core's moved url, key and the like for an engine), so a developer's own
+gateway setup cannot leak into a test.
 
 Call this once, before a test spawns C<bin/raider> or drives
 L<Langertha::Raider::Hall>'s C<spawn> against the real binary, so a key
@@ -40,7 +42,7 @@ the child process. Live tests opt in to real engines explicitly instead
 =cut
 
 sub clear_engine_env {
-  delete @ENV{ grep { /_API_KEY$/ } keys %ENV };
+  delete @ENV{ grep { /_API_KEY$/ || /\ALANGERTHA_ENGINE_/ } keys %ENV };
   delete @ENV{ @EXTRA_ENGINE_ENV };
   return;
 }

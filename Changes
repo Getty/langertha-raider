@@ -572,6 +572,11 @@ Revision history for Langertha-Raider
       by hand and in tests against a scripted "model". It gets the prompt as typed:
       the [situation] line is left out, because rules match word for word.
 
+    - When LANGERTHA_ENGINE_<NAME>_URL or an engine config file's base_url
+      moves the engine, raider no longer passes the *_API_KEY it read from
+      the environment: the engine reads its own key. An explicit -k, -o
+      api_key= or api_key: is still passed.
+
 
   [Distribution]
     - The raudssus/raider image is built and pushed by the bundle's
