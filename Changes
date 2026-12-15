@@ -5,7 +5,7 @@ Revision history for Langertha-Raider
   [Distribution]
     - The standalone binary packs every module its engine classes load at
       run time: the XS syntax modules (XS::Parse::Infix,
-      Syntax::Operator::Equ) and Skilletor, and a test keeps the build
+      Syntax::Operator::Equ), and a test keeps the build
       script's module list complete. The tests require Module::Pluggable,
       which that test uses.
 
@@ -17,11 +17,11 @@ Revision history for Langertha-Raider
       Makefile.PL reports "OS unsupported" and writes no Makefile, so CPAN
       testers grade it NA instead of failing. Cygwin is unaffected.
 
-    - A fresh install passes its tests: Skilletor is optional (recommended)
-      instead of required. Looking up skills through skilletor sources
-      needs a Skilletor with its Perl library, which the release on CPAN
-      since 0.009000 lacks; without it such a skill is reported as unknown,
-      with the reason, and nothing else changes.
+    - Skilletor is no longer a dependency, and the standalone binary no
+      longer carries it. A skill that skilletor.json declares but that is
+      not installed is read by raider itself, from a `local` source or from
+      the cache `skilletor sync` fills; raider fetches nothing, and a skill
+      whose source has no cache is reported as unknown, with the reason.
 
     - cpanfile: perl 5.36 is the declared minimum. JSON::MaybeXS is required
       from 1.004000, the first release with JSON::MaybeXS->true and ->false,

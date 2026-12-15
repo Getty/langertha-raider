@@ -178,35 +178,43 @@ with the briefing plugin and under raider.
 - **Resolution.** A skill name is resolved through a chain of resolvers behind one
   interface (`resolve(name)` → name, directory, `SKILL.md`, or nothing): first the skill
   catalogue of the context (ADR 0019 §4 — every root and plugin, including skills that are
-  not model-invocable), then Skilletor
-  (`Langertha::Raider::SkillResolver::Skilletor`, the Perl dist `Skilletor`): a skill
-  that one of `~/.claude/skilletor.json`, the project's `.claude/skilletor.json` or
-  `.claude/skilletor.local.json` declares, read straight from its source — the `local`
-  directory or the shared cache `~/.claude/skilletor/cache/<hash>/` the skilletor CLI fills
-  too — without installing anything (`Skilletor->resolve_item`). The catalogue wins for a
-  name both know: an installed copy is what Claude Code would load.
-  - **Lazy.** Skilletor is asked only for a name the catalogue does not know, and only when
-    one of those files exists: a project without skilletor sees no lock, no cache, nothing
-    written under the home. One resolution serves every later name.
-  - **Fetch once** (`fetch => 'missing'`): a source without a cache is fetched (git, https
-    tarball) the first time one of its skills is needed, and served from the cache
-    afterwards, so a spawn does not touch the network each time; keeping the cache current
-    stays the skilletor CLI's job (`skilletor sync`).
+  not model-invocable), then the skill sources
+  (`Langertha::Raider::SkillResolver::Sources`, raider's own reading of skilletor's files,
+  carried over from the Skilletor 0.008000 Perl library): a skill that one of
+  `~/.claude/skilletor.json`, the project's `.claude/skilletor.json` or
+  `.claude/skilletor.local.json` declares (explicitly, by wildcard, or through a bundle of
+  the same source), read from its `local` directory or from the checkout the skilletor
+  command keeps in its shared cache `~/.claude/skilletor/cache/<hash>/` — without
+  installing anything. The catalogue wins for a name both know: an installed copy is what
+  Claude Code would load.
+  - **Lazy.** The skill sources are asked only for a name the catalogue does not know, and
+    only when one of those files exists: a project without skilletor reads nothing more.
+    One resolution serves every later name.
+  - **Read only.** Raider fetches nothing, writes nothing under the home and starts no
+    program. Filling and refreshing the cache is the skilletor command's job
+    (`skilletor sync`), which owns the cache and its lock; a source with no checkout does
+    not resolve, and the reason says `run: skilletor sync`. A source a project file brings
+    in needs skilletor's trust entry (`~/.claude/skilletor/trust.json`).
   - **Claude layout only.** `skilletor.json` is Claude Code configuration and lives in
     `.claude/`; a native or raider project (and `--bare`) reads no `.claude/` at all
-    (ADR 0019), so its chain is the catalogue alone. Skilletor finds its files under
-    `$HOME/.claude`, as the skilletor CLI does — `$CLAUDE_CONFIG_DIR` is not consulted for
-    them.
-  - **Never fatal.** A templated skill (`.njk`, which the Perl port does not render), a
-    broken `skilletor.json`, a source that cannot be fetched or is not trusted yet: the
+    (ADR 0019), so its chain is the catalogue alone. The skill sources are found under
+    `$HOME/.claude` — `$CLAUDE_CONFIG_DIR` is not consulted for them.
+  - **Never fatal.** A templated skill (`.njk`, which raider does not render), a
+    broken `skilletor.json`, a source that is not in the cache or is not trusted yet: the
     name does not resolve, and the resolver gives the reason (`why_unresolved`).
+  - **Update (2026-12-15, k192):** Skilletor on CPAN is a stub without its Perl library
+    since 0.009000. On the maintainer's word, the part raider needs moved into raider's own
+    modules under raider's names, so there is no Skilletor dependency. Not fetching is the
+    implementer's choice, not a maintainer decision: the cache and its sync lock now belong
+    to the skilletor command, and writing into them from a frozen copy of the library could
+    break a running `skilletor sync`. This replaces the earlier "fetch once" rule.
 - **Unknown skill: no spawn.** If any declared skill does not resolve, the `agent` call is
   an error result `briefing: agent 'NAME' references unknown skill(s): a, b` and no
   subagent starts — never a partial briefing (briefing's hard-fail policy): no child
   request, no child session, no `agent.started`. A name a resolver can say more about is
-  followed by its reason (`… unknown skill(s): a (skilletor: a@src is a template;
-  templates are not supported in Perl), b`); without reasons the text is briefing's word
-  for word. `config explain` reports such agents up front, as `briefing doctor` does,
+  followed by its reason (`… unknown skill(s): a (skilletor: a@src is a template,
+  which raider does not render (skilletor sync installs it rendered)), b`); without
+  reasons the text is briefing's word for word. `config explain` reports such agents up front, as `briefing doctor` does,
   with the reasons, and marks each declared skill found through skilletor with its source
   (oversized briefings are not flagged there yet).
 - **Budget.** Above 64 KB of skill text the spawn goes ahead with an `agent.warning` event
@@ -259,9 +267,8 @@ with the briefing plugin and under raider.
   prompts and golden tests grow by one entry.
 - Raider reads agent files written for Claude Code without a plugin and without Node; the
   repository's own `.claude/agents/raider-*.md` are the real test case.
-- `Skilletor` is a hard dependency (loaded with the context); resolving through it may run
-  `git` or fetch a tarball the first time a source is needed, which the standalone binary
-  has to carry.
+- No dependency on Skilletor: skilletor's file formats (`skilletor.json`, `trust.json`,
+  the cache naming) are read as they are, so a format change there needs a change here.
 - A subagent costs a second conversation on the same engine; nothing limits how many
   subagents a run starts except `max_iterations` of the caller.
 - Not covered: background subagents, agent-scoped `mcpServers` and `hooks`, `maxTurns`,

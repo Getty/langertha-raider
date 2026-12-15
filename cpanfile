@@ -29,7 +29,6 @@ requires 'Time::HiRes';
 requires 'URI';
 requires 'YAML::PP';
 recommends 'Term::ReadLine::Gnu';
-recommends 'Skilletor';                 # skills read from skilletor sources; needs a release with its Perl library
 
 on test => sub {
   requires 'Module::Pluggable';

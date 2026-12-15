@@ -31,11 +31,11 @@ built from L<Langertha::Raider::Context/skill_resolvers>: the skill
 catalogue of the context (L<Langertha::Raider::SkillResolver::Catalog>),
 then -- in the Claude layout -- the skills of the sources in
 F<skilletor.json>, read straight from the source without installing them
-(L<Langertha::Raider::SkillResolver::Skilletor>).
+(L<Langertha::Raider::SkillResolver::Sources>).
 
 A resolver may also answer C<why_unresolved($name)> with a reason for a
-name it knows of but cannot serve (a template, a source that cannot be
-fetched); L</why_unresolved> asks them.
+name it knows of but cannot serve (a template, a source that is not
+in the cache); L</why_unresolved> asks them.
 
 =attr resolvers
 
@@ -97,7 +97,7 @@ __PACKAGE__->meta->make_immutable;
 
 =item * L<Langertha::Raider::SkillResolver::Catalog>
 
-=item * L<Langertha::Raider::SkillResolver::Skilletor>
+=item * L<Langertha::Raider::SkillResolver::Sources>
 
 =item * L<Langertha::Raider::Briefing>
 

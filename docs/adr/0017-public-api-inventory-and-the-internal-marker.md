@@ -203,7 +203,8 @@ addendum adds none of them to the public list:
   `::Context::Plugins`, `::Context::Skills`, `::Context::Agents`,
   `::Context::Frontmatter`.
 - Skills and subagents: `::SkillTools`, `::SkillResolver`, `::SkillResolver::Catalog`,
-  `::SkillResolver::Skilletor`, `::AgentTools`, `::Subagent`, `::Briefing`.
+  `::SkillResolver::Sources`, `::SkillResolver::Sources::Config`,
+  `::SkillResolver::Sources::Tree`, `::AgentTools`, `::Subagent`, `::Briefing`.
 - Tools: `::SearchTools`, `::TodoTools`, `::AskTools`, `::PlanTools`, `::ToolNames`,
   `::Loadguard`.
 - Permissions: `::Permissions`, `::Permissions::Rule`, `::Permissions::ReadOnlyBash`,

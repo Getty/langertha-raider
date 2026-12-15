@@ -13,7 +13,7 @@ use Langertha::Raider::Context::Skills;
 use Langertha::Raider::Context::Agents;
 use Langertha::Raider::SkillResolver;
 use Langertha::Raider::SkillResolver::Catalog;
-use Langertha::Raider::SkillResolver::Skilletor;
+use Langertha::Raider::SkillResolver::Sources;
 
 with 'Langertha::Raider::Role::HomeDir';
 
@@ -165,7 +165,7 @@ sub skills_class   { 'Langertha::Raider::Context::Skills' }
 sub agents_class   { 'Langertha::Raider::Context::Agents' }
 sub skill_resolver_class   { 'Langertha::Raider::SkillResolver' }
 sub catalog_resolver_class { 'Langertha::Raider::SkillResolver::Catalog' }
-sub skilletor_resolver_class { 'Langertha::Raider::SkillResolver::Skilletor' }
+sub sources_resolver_class { 'Langertha::Raider::SkillResolver::Sources' }
 
 =attr home
 
@@ -486,8 +486,9 @@ catalogue (L<Langertha::Raider::SkillResolver::Catalog> over
 L</skill_catalog>, skills that are not model-invocable included), then,
 only in the Claude layout, the skills the F<skilletor.json> files declare,
 read from their sources without installing
-(L<Langertha::Raider::SkillResolver::Skilletor>; a source is fetched only
-when it has no cache yet). A native or bare context has the catalogue
+(L<Langertha::Raider::SkillResolver::Sources>; a C<local> directory, or
+the checkout the skilletor command keeps in its cache -- nothing is
+fetched). A native or bare context has the catalogue
 alone: F<skilletor.json> is Claude Code configuration.
 
 =cut
@@ -508,7 +509,7 @@ sub skill_resolvers {
   my ( $self ) = @_;
   return (
     $self->catalog_resolver_class->new( catalog => $self->skill_catalog ),
-    ( $self->claude_layout && defined $self->home ? $self->skilletor_resolver_class->new(
+    ( $self->claude_layout && defined $self->home ? $self->sources_resolver_class->new(
       home        => $self->home,
       project_dir => $self->layout->project_dir->stringify,
     ) : () ),

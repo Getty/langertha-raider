@@ -67,10 +67,11 @@ Release order: **Langertha 0.504** (the release after 0.503, with
 `Langertha::Engine::Virtual` for `-e mock` and the scenario suites, and `stream_usage`),
 then raider. Until then install it from its checkout (`dzil install`).
 
-[Skilletor](https://github.com/Getty/skilletor) is optional: with a release that ships
-its Perl library (the one on CPAN since 0.009000 does not), a skill an agent declares
-that is not installed is read from the sources of `skilletor.json`, without installing
-it. Without it such a skill is reported as unknown, with the reason.
+A skill an agent declares that is not installed is read from the sources that
+[skilletor](https://github.com/Getty/skilletor)'s `skilletor.json` declares, without
+installing it: a `local` source directly, a git or url source from the cache that
+`skilletor sync` fills. Raider fetches nothing itself; a skill it cannot find is reported
+as unknown, with the reason.
 
 > **Upgrading?** Three changes are incompatible (see `Changes`): every tool call now
 > passes a permission policy, and a run nobody can approve (one-shot, `--json`, Hall,
