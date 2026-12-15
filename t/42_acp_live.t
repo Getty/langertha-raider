@@ -19,8 +19,8 @@ use Langertha::Raider::Hall::ACP;
 #    raider whose run fails, and prove a *failed* run does NOT end the turn
 #    as end_turn and does NOT leak its error text as a normal answer -- it
 #    ends session/prompt as a JSON-RPC error (karr #87). No live API.
-#  * live (opt-in): TEST_LIVE=1 plus OPENAI_API_KEY spins a real hall and
-#    sends a real (paid) prompt to confirm a completed run ends end_turn.
+#  * live (opt-in): TEST_LANGERTHA_LIVE=1 plus TEST_LANGERTHA_OPENAI_API_KEY spins a real
+#    hall and sends a real (paid) prompt to confirm a completed run ends end_turn.
 
 isolate_home();
 
@@ -120,8 +120,8 @@ subtest 'offline: a failed run ends as a JSON-RPC error, not end_turn' => sub {
 };
 
 subtest 'live: real hall, real paid LLM round-trip' => sub {
-  plan skip_all => 'live test: set TEST_LIVE=1 (plus OPENAI_API_KEY) to run'
-    unless $ENV{TEST_LIVE} && $ENV{OPENAI_API_KEY};
+  plan skip_all => 'live test: set TEST_LANGERTHA_LIVE=1 (plus TEST_LANGERTHA_OPENAI_API_KEY) to run'
+    unless ( $ENV{TEST_LANGERTHA_LIVE} // '' ) eq '1' && $ENV{TEST_LANGERTHA_OPENAI_API_KEY};
 
   # Pick a free port.
   my $probe = IO::Socket::IP->new(
@@ -152,6 +152,9 @@ subtest 'live: real hall, real paid LLM round-trip' => sub {
   die "fork: $!" unless defined $pid;
 
   if ($pid == 0) {
+    # The hall's raider reads the engine key from the environment: hand it the
+    # test key only here in the child, never a developer's everyday key.
+    $ENV{OPENAI_API_KEY} = $ENV{TEST_LANGERTHA_OPENAI_API_KEY};
     require Langertha::Raider::Hall;
     my $hall = Langertha::Raider::Hall->new(root => path($tmp));
     $SIG{TERM} = sub { $hall->shutdown };
