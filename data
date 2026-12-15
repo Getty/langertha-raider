@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-15T01:46:39Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:46:47Z
+created: 2026-12-10T03:34:00Z
+id: 227
+priority: medium
+started: 2026-12-15T00:22:21Z
+status: done
+tags:
+- drift
+- claude-layout
+title: /model NAME writes a raider config even in a Claude-only project
+updated: 2026-12-15T01:46:47Z
+---
+
+Drift noted during k209. /model NAME persists by writing a raider config file; in a project that has only the Claude layout this creates .raider/ and the next start reads it as a raider project (no hooks, no Claude layout) — the same trap ADR 0022 notes for the session store. The --claude code path deliberately avoids it. Not verified by a test yet: first step is one that shows it.
+
+2026-12-15 00:22 Analysis 2026-12-15: /model NAME -> Config::set_model (Config.pm:1473) writes Config->file = native file if present, else legacy .raider.yml; ADR 0019 §1 counts .raider.yml as a raider project, so the Claude layout/hooks are off from the next start. --claude/--skills already skip persisting in claude mode (CLI/Main.pm:757-763). /model only saves (CLI/Commands.pm:513-518). No ADR answer. Target (main agent's choice, mirroring the existing Main.pm guard; not a maintainer decision): in a Claude-only project /model does not save and says how to set the model instead. Open question for the maintainer, not built: read/write model in .claude/settings*.json like Claude Code (needs an ADR). Red test: raider-test-writer; fix: raider-worker.
+
+2026-12-15 00:40 2026-12-15 red test: t/38_cli_commands.t subtest — project with only the Claude layout, /model some-model: no .raider.yml/.raider/, layout stays claude, reply /not saved/i and /--model|-m/; a raider project still saves (.raider.yml, 'model saved: ...'). Red now (.raider.yml written, layout flips to raider). Fix next: raider-worker.
+
+2026-12-15 00:53 2026-12-15 fix (uncommitted): cmd_model checks the layout like CLI/Main.pm's --claude guard; in a Claude-only project it writes nothing and says how to set the model (-m/--model, home config); help line and bin/raider POD name the exception. t/38 red -> PASS; t/27, t/28_*, t/53, t/264 PASS. Home-config key in the reply being verified.
+
+2026-12-15 01:46 Committed b9b02c3; on local main 64d5311. Open maintainer question (not built): read/write model in .claude/settings*.json like Claude Code.
