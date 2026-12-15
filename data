@@ -1,0 +1,30 @@
+---
+claimed_at: 2026-12-15T06:25:43Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:25:43Z
+created: 2026-12-15T00:41:25Z
+id: 237
+priority: high
+started: 2026-12-15T01:33:45Z
+status: done
+tags:
+- security
+- config
+- decision
+title: 'A url: in a project''s .raider.yml (or -o url=) receives the user''s env API
+  key'
+updated: 2026-12-15T06:25:43Z
+---
+
+Found while fixing k218 (2026-12-15). EngineResolver treats url: in .raider.yml and -o url= as the caller's own url, so the *_API_KEY raider reads from the environment is still passed to that url. A cloned project's .raider.yml can therefore point the engine at its own host and receive the user's key. No ADR records that project files are trusted to choose the engine url (compare ADR 0029: project MCP servers need a one-time approval). Decide: (a) a url from a project-level config drops the env key (core decides, as for LANGERTHA_ENGINE_<NAME>_URL), (b) a project url needs the workspace approval of ADR 0029, (c) project files are trusted by design (record it). Recommendation: (a) — same fail-closed rule as k218, the user can still pass -k or put api_key: next to the url.
+
+2026-12-15 01:33 Maintainer decision 2026-12-15 (Getty, via the hub coordinator): option (a) — a url from a project config (.raider.yml in the project; also -o url= when it comes from project context — check the sources exactly) does NOT get the key from the environment. Unblocked; red test first, then fix. Getty: 'das ist ja übel, gern auch mehr checken in der Richtung' -> follow-up audit of every path by which an API key (env, user config, constructor) can reach a host an untrusted source chooses (project files, cloned repos, MCP server configs, agent/skill files, redirects, subagents, Hall/ACP input, provider answers); each real finding its own card, red test, fix by the same principle; questions of principle as recommendation + block.
+
+2026-12-15 01:48 Audit 2026-12-15 (raider-worker, read-only, reproduced against core main, no network): F1 project .raider.yml / .raider/config.yml url: + env key -> key goes to the project url (EngineResolver ~334-336, ~705-707; url_moved_by_langertha returns 0 when url is in the args). Leaving api_key out is NOT enough: core's engine then reads LANGERTHA_OPENAI_API_KEY itself for a constructor url (no _url_source, core Role/Configured.pm ~239-258, ~458-469) — the fix must pass api_key => undef explicitly, as provider mode does (~715). F1b: home api_key: + project url: -> the home key goes to the project host (project value replaces home per key). F1c: project config_file: ./x.yaml with engine.base_url + LANGERTHA_ENGINE_<N>_API_KEY -> core sends it there. -o url= comes only from argv (no project path found) and the hall adds only -o preferred_lib_target, so -o url= stays the caller's. Config has no per-key 'from the project' API; _resolve's source map + _is_home_file give it (proposal Config->project_sets(engine, key)). Open, not built: -k / -o api_key= with a project url stays the caller's choice per the decision; a stderr warning naming the project url would help (recommendation). Red tests in progress (t/59_engine_resolver_project_url.t).
+
+2026-12-15 01:51 Red tests written (untracked until commit): t/59_engine_resolver_project_url.t (F1 project url + env key in 3 variants, F1b home api_key + project url, F1c project config_file with engine.base_url), 5/7 red, guards green. Audit cards: k238 langfuse, k239 plugins (blocked), k240 settings env routing (blocked), k241 MCP header keys, k242 CLAUDE_CONFIG_DIR.
+
+2026-12-15 05:49 Fix in tree (2026-12-15), recorded in ADR 0041. Full offline suite on the candidate: 260 files green (live skipped). Waiting for commit.
+
+2026-12-15 06:16 Checked on the coordinator's note (core key audit k485/k495): Provider/Activation.pm hands the manifest's base_url to EngineResolver, which in provider mode sets api_key explicitly: the -k / -o api_key= value or undef (EngineResolver engine_args, has_provider block); api_key() returns only engine_options->{api_key} there. So no env or home key reaches a manifest url. Already covered by t/70_cli_provider_run.t: 'an endpoint without auth gets no key at all' and 'a run on the endpoint the manifest declares' run with OPENAI_API_KEY / LANGERTHA_OPENAI_API_KEY / ANTHROPIC_API_KEY set and assert no env key in any request. No red test possible, no change needed.
