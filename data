@@ -1,0 +1,23 @@
+---
+class: standard
+completed: 2026-12-15T10:13:46Z
+created: 2026-12-15T10:11:01Z
+id: 248
+priority: low
+started: 2026-12-15T10:13:46Z
+status: done
+tags:
+- plugins
+- tracing
+- core-sync
+title: Fire plugin_llm_call_failed and pass the call HashRef to the LLM and tool hooks
+  (from langertha k414)
+updated: 2026-12-15T10:13:46Z
+---
+
+Core Langertha (k407, k410; ADR 0028) fires plugin_llm_call_failed($error, $iteration, $call) on a failed LLM call and passes $call ({stream, http_response}) as the optional third argument of plugin_after_llm_response. Tool hooks take an optional trailing call HashRef ({ id => tool call id }). Raider calls the hooks itself (Raider.pm around 1223/1311/1346/1420/1441 at 0.502), so:
+- a failed LLM call in the raid loop never reaches plugin_llm_call_failed: Plugin::OTel leaves the span open and Plugin::Langfuse records nothing;
+- the tool hooks get no call HashRef, so Plugin::OTel pairs tool spans by name (wrong pairing when one tool is called twice in a turn).
+Done: Raider fires plugin_llm_call_failed once per failed call (each plugin hears of a call once), passes $call to plugin_after_llm_response, builds one { id => ... } HashRef per tool call and passes the same ref to plugin_before_tool_call / plugin_after_tool_call; tests with a recording plugin.
+
+2026-12-15 10:13 Filed by the core session from a stale core card (k414); already done here: plugin_llm_call_failed fired since k204 (Raider.pm ~3047-3088), plugin_after_llm_response gets $call, tool hooks get _tool_call_context { id => ... }. Nothing to do; closed as duplicate.
