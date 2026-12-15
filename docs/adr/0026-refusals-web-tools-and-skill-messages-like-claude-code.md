@@ -243,3 +243,14 @@ every call a session makes. Raider now does the same.
 karr #159 (stream D) and the deviation list of #156 (stream L); the wording from the local
 Claude Code session logs. Complements ADR 0019 (skills), ADR 0021 (permissions, plan mode),
 ADR 0015 (journal) and ADR 0016 (one loop).
+
+## Update (2026-12-15, cache counts)
+
+The claim "cache counts are part of `input_tokens`" in the cost section is wrong on the
+Anthropic wire (k219): there `input_tokens` leaves out cache reads and writes, and core's
+`Langertha::Usage` records `input_includes_cache` false. The numbers in `model.usage`, the
+ledger and `/stats` stay the wire values, passed through unchanged; the prompt size raider
+tracks for compaction adds the cache counts when `input_includes_cache` is false
+(`Langertha::Raider` `_usage_prompt_tokens`). `model.usage` does not carry
+`input_includes_cache` yet, so consumers that sum input themselves under-report with
+caching on (k224).

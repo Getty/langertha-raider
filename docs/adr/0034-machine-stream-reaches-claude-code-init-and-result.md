@@ -58,3 +58,15 @@ assistant text as `message`, a `denied` status on `tool.result`, partial `text.d
 
 Events audit 2026-10-25 against Claude Code (docs of 2026-10-25, `claude` 2.1.310);
 maintainer decision of 2026-10-25 ("P1 now, P2 as cards").
+
+## Update (2026-12-15, retry and effort)
+
+Two more additions within version 1, both documented in the MACHINE OUTPUT section of
+`bin/raider`:
+
+- **`model.retry`** (k203): a model request failed with an error worth another try (rate
+  limit, overloaded or failing provider) and is sent again after a wait — `attempt`,
+  `max_attempts`, `wait`, `kind` and, when the provider answered, `status`. The run stays
+  `running`; when the last attempt fails too it ends `failed` with reason `engine_error`.
+- **`reasoning_effort`** on `run.started` (k209): the level the run was started with, only
+  when one is set.

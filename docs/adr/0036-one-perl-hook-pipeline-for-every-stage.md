@@ -152,3 +152,10 @@ Not decided here; the first slice decides and records it as an addendum:
 Maintainer decisions of 2026-12-09/10 (design grilling of the base construction, Q3, Q14,
 Q20); the read-only audit of the same day (loop, extension points, hook coverage, structure).
 Builds on ADR 0005, 0017, 0021, 0022 and ADR 0035.
+
+## Update (2026-12-15, retry)
+
+`Langertha::Raider`'s constructor-only `_on_retry` slot (k203), through which the
+application reports `model.retry`, is a future **observe** point of the pipeline ("model
+call failed, sent again"), next to the "model call failed" row of §3. Until the pipeline
+exists it stays the private slot it is.

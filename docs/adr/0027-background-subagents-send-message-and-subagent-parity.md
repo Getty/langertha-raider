@@ -344,6 +344,11 @@ is ignored, and `config explain` lists it as ignored and says where the depth ca
 - The text of `agent` no longer says calls run one after the other: "Launch multiple agents
   concurrently whenever possible, to maximize performance; to do that, use a single message
   with multiple agent calls."
+- **Update (2026-12-15, k207):** `agent` is no longer the only concurrent tool. The six
+  read-only stock tools (`read_file`, `list_files`, `glob`, `grep`, `web_search`,
+  `web_fetch`) form a concurrent read group by the same rule: consecutive calls of them run
+  as one group and their results go to the model in call order. Their bodies still block,
+  so a group overlaps the waits of hooks, plugins and the gate, not the work (k221).
 
 ### 10. Tool names and the agent tool text
 

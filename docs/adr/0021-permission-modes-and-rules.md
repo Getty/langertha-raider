@@ -345,6 +345,16 @@ reason after them; a refused plan and a plan nobody can review are error results
 records the texts; the quotes in §6 and §8 are superseded by it. The verdicts, events and
 the order of the checks are unchanged.
 
+## Nachtrag R (k194)
+
+An absolute pattern (`//abs`) is also read against the real path of its literal leading
+directories — the segments before the first glob — the way the root and the home already
+were read as written and as real path. On macOS `/var`, `/tmp` and `/etc` are symlinks, so
+`Edit(//tmp/x/**)` never matched the real path of a call under `/private/tmp/x` and
+"always allow" kept asking. Only the named directories are resolved: a symbolic link below
+them still leads outside the pattern, so the deny/ask-on-either, allow-on-both rule of the
+Decision is unchanged (`Permissions::Rule` `_path_regexes`).
+
 ## Source
 
 Plan `perl-developer/docs/superpowers/specs/2026-10-19-raider-claude-code-flow.md`

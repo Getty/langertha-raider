@@ -310,3 +310,23 @@ public list is unchanged:
 
 They hold code that was copied between those internal packages (k189) and add no name a
 caller may rely on.
+
+## Update (2026-12-15, real paths)
+
+`::CLI::Commands` composes `::Role::RealPath` too (k194): `/memory` resolves its file
+through a symlinked home the way `::Context::Layout` and `::Context::Memory` do, and its own
+private `_real` copy is gone. The public list is unchanged.
+
+`::Role::HomeDir` also carries the `claude_home` default (`_build_claude_home`, k193), so
+`::Context`, `::Context::Layout` and `::Context::Memory` share one copy; `::MCP::Config`
+keeps its own builder, which wins over the role's.
+
+## Update (2026-12-15, retry and concurrent groups)
+
+The public list gains, on `Langertha::Raider` (k203, k207):
+
+- the attributes `max_retries`, `retry_base_delay` and `retry_max_delay`;
+- an `async_tools` entry `{ concurrent => 1 }` without `code`: it gives the tool no handler
+  and only marks the source's own tool as a member of a concurrent group.
+
+The constructor-only `_on_retry` slot stays internal (rule 6).
