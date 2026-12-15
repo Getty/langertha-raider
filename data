@@ -1,0 +1,27 @@
+---
+claimed_at: 2026-12-15T00:57:54Z
+claimed_by: raider-ticketabbau
+class: standard
+created: 2026-12-01T04:16:13Z
+id: 193
+priority: low
+started: 2026-12-15T00:04:15Z
+status: in-progress
+tags:
+- cleanup
+title: 'Cleanup leftovers from k189 and k191: _build_claude_home x3, namespace::autoclean,
+  tempdir shapes, lines vs events, ADR 0017 list'
+updated: 2026-12-15T00:57:54Z
+---
+
+Rest after the first pass (k186-k189, k191 done in a cleanup branch): _build_claude_home is still identical in Context.pm:194, Context/Layout.pm:102, Context/Memory.pm:103 (pull into Role::HomeDir, which only pays for itself then); namespace::autoclean in Raider.pm, Result.pm, Raid.pm, Raid/{Loop,Parallel,Sequential}.pm (check with the binary pack first); plain blessed hashes ACP/Client.pm and Hall/ACP/SubStream.pm; tempdir + realpath in 57 test files in about 25 shapes; t/54_session_store.t lines is the same JSONL reader as events; process-group code (SlashCommand, BashTools, Monitor, CLI/Runner). k190 stays a decision card.
+
+More from the doc review: Context/Agents.pm has empty POD sections (SYNOPSIS and DESCRIPTION, woven lines ~602 and ~609); .claude/agents/raider-test-writer.md and raider-release-manager.md still write karr #13 and karr #6 instead of kNN; CLAUDE.md lines 40-44 say all skills are skilletor-installed, gitignored artifacts, but raider-core and raider-single-binary are tracked and repo-owned; Hall.pm still carries mcpserver_socket_path and mcp_adapter, documented as unused (no transport yet); t/53_repl_shell_commands.t:188 POSIX::_exit without use POSIX.
+
+2026-12-15 00:04 2026-12-15 Ticketabbau, prose part done (waits for commit): .claude/agents/raider-test-writer.md and raider-release-manager.md now write k13 / k6; CLAUDE.md names raider-core and raider-single-binary as tracked repo-owned skills. t/53 POSIX::_exit is fixed with k192. Code items still open (Role::HomeDir for _build_claude_home, autoclean after a pack check, blocked hashes ACP/Client + SubStream, tempdir shapes, t/54 lines vs events, process-group code, Context/Agents.pm empty POD, Hall.pm mcpserver_socket_path/mcp_adapter).
+
+2026-12-15 00:30 2026-12-15 code part (uncommitted): _build_claude_home moved word for word into Role::HomeDir (guard kept: no home and no CLAUDE_CONFIG_DIR -> undef), removed from Context/Layout/Memory; Context/Agents.pm empty sections were stacked headings (explore_/plan_description, explore_/plan_body), each now has its text. 12+3 targeted files PASS, podchecker on woven copies clean. ADR 0017 update line written. Still open: raider-core SKILL.md line 30 names HomeDir as home-only (raider-worker); no test pins the home=>undef guard (test-writer); MCP::Config keeps an unguarded own builder (home=>undef falls back to $HOME/.claude — looks like drift, behaviour change, needs a decision); namespace::autoclean (binary pack check), blessed hashes ACP/Client + SubStream, process-group code, Hall.pm mcpserver_socket_path/mcp_adapter, t/ tempdir shapes, t/54 lines vs events.
+
+2026-12-15 00:44 2026-12-15 tests (uncommitted): new t/128_role_homedir_claude_home.t pins the home=>undef guard for Context/Layout/Memory (red against a HomeDir copy without the guard, green now); t/54_session_store.t uses the shared events reader. Tempdir shapes measured: 59 files combine tempdir+realpath, dominant 'path(tempdir(CLEANUP=>1))->realpath' (15+6+5), 'path(isolate_home())->realpath' (14), sub project/tmp/root/tmpdir; no shared helper exists. Proposal: Test::Raider::Util tmpdir() returning a realpath'd Path::Tiny kept alive to process exit (+ optional isolate_home_path) — ~40 mechanical one-liners in ~45 files, to be done when no one else edits t/.
+
+2026-12-15 00:57 2026-12-15 tempdir (uncommitted): Test::Raider::Util tmpdir() (realpath'd Path::Tiny tempdir kept alive to process exit); 30 files converted from path(tempdir(CLEANUP => 1))->realpath, all PASS (3 sequential batches). Not converted: path(isolate_home())->realpath (isolate_home sets HOME/CLAUDE_CONFIG_DIR, not a plain tempdir), the Path::Tiny->tempdir array wrappers (t/162-168, 211-217, 262_slash_dispatch, 263_run_rules_and_model, 290-293, 304, t/50_cli_stream_*), t/122 (no realpath), files with open card edits.
