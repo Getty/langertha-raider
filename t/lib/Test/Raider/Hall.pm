@@ -5,6 +5,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 use File::Temp qw( tempdir );
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 use Path::Tiny;
 use Scalar::Util qw( refaddr );
 use Langertha::Raider::Hall;

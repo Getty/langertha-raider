@@ -7,6 +7,7 @@ use utf8;
 use Carp qw( croak );
 use Exporter 'import';
 use File::Temp ();
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 use IO::Select;
 use IO::Socket::INET;
 use IO::Socket::IP;

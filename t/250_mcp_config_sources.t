@@ -152,7 +152,7 @@ subtest 'CLAUDE_CONFIG_DIR moves the global config' => sub {
 subtest 'local scope found by the real path of the project dir' => sub {
   reset_home();
   my $root = project();
-  my $link = path(tempdir(CLEANUP => 1))->child('link');
+  my $link = tmpdir()->child('link');
   symlink "$root", "$link" or skip_all 'no symlinks';
   spew_json($home->child('.claude.json'), { projects => { "$root" => { mcpServers => { lo => $stdio->('lo') } } } });
   my $m = model($link);

@@ -7,6 +7,7 @@ use utf8;
 use Exporter 'import';
 use Test2::V0;
 use Path::Tiny;
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 use YAML::PP;
 use Test::Raider::MockAI qw( mock_app );
 use Test::Raider::SlowAI qw( slow_app );

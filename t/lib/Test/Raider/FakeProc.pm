@@ -5,6 +5,7 @@ use strict;
 use warnings;
 use Exporter 'import';
 use Path::Tiny;
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 
 our @EXPORT_OK = qw( fake_proc );
 

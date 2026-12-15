@@ -7,13 +7,14 @@ use Exporter 'import';
 use Encode qw( decode_utf8 );
 use IO::Async::Loop;
 use JSON::MaybeXS ();
+use File::Spec;
 use Path::Tiny;
 use Test2::API qw( context );
 use Test2::Tools::Compare qw( is );
 
 our @EXPORT_OK = qw(
   buffer collect events every_call_has_one_result put result_for run_f
-  spew_json text_of tmpdir
+  spew_json text_of tmpdir tmp_root
 );
 
 =head1 DESCRIPTION
@@ -176,20 +177,63 @@ sub text_of {
   return ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '';
 }
 
+=func tmp_root
+
+    my $root = tmp_root();
+
+The directory test temporaries are made in: C<< File::Spec->tmpdir >>
+(C<$TMPDIR>), unless that lies below the person's real home or the home
+the process started with, then F</tmp>, then F</var/tmp>. Code that walks from a
+project directory up to F</> (the C<.mcp.json> walk, the F<CLAUDE.md> and
+F<.claude> walk) must never reach the real home's files, whatever C<TMPDIR>
+says. Dies when no candidate is outside the home. The home is read when this
+module loads, so a later C<isolate_home> does not hide it.
+
+Loading this module also sets C<$ENV{TMPDIR}> to this directory, so a plain
+C<File::Temp::tempdir> or C<< Path::Tiny->tempdir >> in the test, and child
+processes, are covered too.
+
+=cut
+
+my @REAL_HOMES = do {
+  my %seen;
+  grep { !$seen{$_}++ }
+    map { path($_)->realpath->stringify }
+    grep { defined && length && -d }
+    ( $ENV{HOME}, ( getpwuid($<) )[7] );
+};
+
+sub tmp_root {
+  for my $cand ( File::Spec->tmpdir, '/tmp', '/var/tmp' ) {
+    next unless -d $cand;
+    my $real = path($cand)->realpath;
+    next if grep { $real eq $_ or $_->subsumes($real) } map { path($_) } @REAL_HOMES;
+    return $real->stringify;
+  }
+  die 'no temporary directory outside the real home';
+}
+
+# Central measure: every plain File::Temp / Path::Tiny->tempdir in a test that
+# loads this module (or Test::Raider::Env, or a fake that uses it), and every
+# child process it starts, lands outside the real home as well.
+$ENV{TMPDIR} = tmp_root();
+
 =func tmpdir
 
     my $root = tmpdir();
 
-A fresh temporary directory as a realpath'd L<Path::Tiny>. The directory is
-removed at process exit: the helper keeps the C<Path::Tiny> object (and with it
-the cleanup) alive in a file-scoped list, so a test does not have to hold it.
+A fresh temporary directory as a realpath'd L<Path::Tiny>, made below
+L</tmp_root> so no ancestor walk leaves the test's own tree for the real
+home. The directory is removed at process exit: the helper keeps the
+C<Path::Tiny> object (and with it the cleanup) alive in a file-scoped list, so
+a test does not have to hold it.
 
 =cut
 
 my @TMPDIRS;
 
 sub tmpdir {
-  my $dir = Path::Tiny->tempdir;
+  my $dir = Path::Tiny->tempdir( DIR => tmp_root() );
   push @TMPDIRS, $dir;
   return $dir->realpath;
 }

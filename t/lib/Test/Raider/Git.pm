@@ -7,6 +7,7 @@ use Exporter 'import';
 use File::Which qw( which );
 use IPC::Run ();
 use Path::Tiny;
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 
 our @EXPORT_OK = qw( have_git git_repo git_in );
 

@@ -8,6 +8,7 @@ use IO::Socket::SSL;
 use IO::Socket::SSL::Utils qw( CERT_create PEM_cert2file PEM_key2file );
 use JSON::MaybeXS ();
 use Path::Tiny;
+use Test::Raider::Util ();   # sets TMPDIR outside the real home
 use POSIX ();
 
 =head1 SYNOPSIS

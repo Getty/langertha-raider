@@ -6,6 +6,7 @@ use warnings;
 use Exporter 'import';
 use File::Temp qw( tempdir );
 use Test2::API qw( context );
+use Test::Raider::Util ();
 use Time::HiRes ();
 
 our @EXPORT_OK = qw( clear_engine_env isolate_home dev_raider startup_window wait_startup );
@@ -64,7 +65,7 @@ of any test that loads packs or builds an application.
 
 sub isolate_home {
   delete $ENV{CLAUDE_CONFIG_DIR};
-  $ENV{HOME} = tempdir(CLEANUP => 1);
+  $ENV{HOME} = tempdir( CLEANUP => 1, DIR => Test::Raider::Util::tmp_root() );
   return $ENV{HOME};
 }
 
