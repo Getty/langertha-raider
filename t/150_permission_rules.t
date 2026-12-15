@@ -176,8 +176,24 @@ subtest 'path rules: Read and Edit' => sub {
   ok rule('Read(~/.ssh/**)')->matches( tc( read_file => { path => $home->child('.ssh/id')->stringify } ), $ctx ),
     '~/ is the home';
   ok rule('Read(//etc/**)')->matches( tc( read_file => { path => '/etc/passwd' } ), $ctx ), '// is absolute';
-  ok rule('Read(//etc/**)')->matches( tc( read_file => { path => '../../../../../../../../etc/passwd' } ), $ctx ),
+  # Climb as many levels as the root is deep, plus a margin: a fixed number
+  # stops short of / below a deep TMPDIR (k197).
+  my $up = join '/', ( '..' ) x ( scalar( my @levels = split m{/}, $real_root ) + 2 );
+  ok rule('Read(//etc/**)')->matches( tc( read_file => { path => $up.'/etc/passwd' } ), $ctx ),
     '../ out of the root still lands on it';
+};
+
+subtest 'path rules: .. out of a root deeper than eight levels (k197)' => sub {
+  my $deep = $tmp->child( ( 'd' ) x 12, 'proj' );
+  $deep->mkpath;
+  my $deep_real = path( $deep->realpath )->stringify;
+  my $dctx = { %$ctx, roots => [ $deep->stringify, $deep_real ] };
+  my $up = join '/', ( '..' ) x ( scalar( my @levels = split m{/}, $deep_real ) + 2 );
+  ok rule('Read(//etc/**)')->matches( tc( read_file => { path => $up.'/etc/passwd' } ), $dctx ),
+    'a climb sized to the root reaches / from a deep root';
+  my $eight = join '/', ( '..' ) x 8;
+  ok !rule('Read(//etc/**)')->matches( tc( read_file => { path => $eight.'/etc/passwd' } ), $dctx ),
+    'eight levels fall short of / from it: the fixed climb was the bug';
 };
 
 # macOS has /tmp, /var and /etc as symbolic links: an absolute pattern names
