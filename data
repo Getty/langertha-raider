@@ -1,0 +1,20 @@
+---
+claimed_at: 2026-12-15T00:21:51Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T00:21:59Z
+created: 2026-10-26T01:22:30Z
+id: 179
+priority: low
+started: 2026-12-15T00:21:44Z
+status: done
+tags:
+- test
+- flaky
+title: t/256_mcp_scenarios.t Test 11 flaky unter prove -j2
+updated: 2026-12-15T00:21:59Z
+---
+
+Release-Audit 2026-10-26: einmal unter prove -j2 -Ilib -It/lib -r t (gegen installiertes Langertha 0.504) Test 11 rot; allein 15/15 gruen, auch mit -I ~/dev/langertha/lib. Vermutlich Timing. Ursache nicht gesucht.
+
+2026-12-15 00:21 Analysis 2026-12-15 (raider-worker, read-only): at the audit commit 58a6b46 test 11 was 210-mcp-tools-list-changed.yml. k194's notes prove the race (server sent list_changed after the tools/call answer; a 1 s delay made it deterministically red); 136e9dc fixed it — t/lib/mcp-test-server.pl:102-104 announces before answering, the client keeps line order (MCP/Stdio.pm:243-276), list_tools waits on _refresh_f (MCP/Server.pm:507). Closing as fixed by 136e9dc; the Ticketabbau full-suite run re-checks it.
