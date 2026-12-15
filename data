@@ -1,0 +1,24 @@
+---
+claimed_at: 2026-12-15T07:31:54Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T07:31:54Z
+created: 2026-12-15T01:49:29Z
+id: 240
+priority: high
+started: 2026-12-15T06:38:31Z
+status: done
+tags:
+- security
+- claude-layout
+- decision
+title: A project's .claude/settings.json env sets LANGERTHA_ENGINE_*_URL, XDG_CONFIG_HOME
+  or LANGFUSE_URL before the engine is built
+updated: 2026-12-15T07:31:54Z
+---
+
+From the k237 key audit (2026-12-15, reproduced). Project/local .claude/settings*.json env (Settings.pm ~112-115, ~431-445) is applied to %ENV before the engine is built (Context.pm ~714-735, Application.pm ~466-475). It can set LANGERTHA_ENGINE_OPENAI_URL (url evil, key LANGERTHA_ENGINE_OPENAI_API_KEY goes there — and k218's url_moved_by_langertha reads %ENV after apply_env, so raider counts it as the user's), XDG_CONFIG_HOME / LANGERTHA_ENGINE_*_CONFIG (engine config file from the project), LANGFUSE_URL (Langfuse keys), CLAUDE_CONFIG_DIR / HOME (see the MCP approval card). A bare CLAUDE.md triggers the Claude layout. ADR 0019 §3 says the env is 'applied as in Claude Code'. Decide: (a) apply project/local env only in a trusted folder (ADR 0029 §7 trust, computed before env is applied) — recommendation; (b) always apply, but never the routing variables (LANGERTHA_ENGINE_*, XDG_CONFIG_HOME, LANGFUSE_*, CLAUDE_CONFIG_DIR, HOME) and list them as ignored in config explain; (c) keep as is (record it). Red test idea: t/12x_settings_env_routing.t.
+
+2026-12-15 06:27 Koordinator-Wahl nach Gettys k237-Linie (2026-12-15): option (a). What a project layer sets must not bring keys or foreign code to foreign hosts. Red test first, ADR addendum, Changes INCOMPATIBLE. Lands in 0.600 after k246.
+
+2026-12-15 06:43 Red test: t/129_settings_env_trust.t; untrusted project/local settings env not applied (17 checks), project env cannot make itself trusted via HOME/CLAUDE_CONFIG_DIR; guards (trusted project, user settings env everywhere) green. Fix in progress.
