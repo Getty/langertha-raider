@@ -1402,23 +1402,22 @@ async sub compress_history_f {
     { role => 'user', content => $ask },
   );
 
+  # A failure worth another try is retried like the main model call
+  # (_model_turn_f, k203): the same _retry_wait rule, max_retries and
+  # backoff (k223). Any other failure, and the last one, dies; the history
+  # stays as it was.
   my $request = $engine->chat_request(\@messages);
-  my $response = await $engine->async_request_f($request);
-
-  # Read the summary through the engine's public chat_response (core ADR 0028),
-  # the parser chat_f uses: an error carried in a 200 body croaks instead of
-  # yielding '' silently, and Gemini thought parts / <think> tags stay out of the
-  # text -- the same reasons the tool loop reads its replies via
-  # tool_loop_response (karr k85). This is a plain (non-tool) chat, so
-  # chat_response is the right hook, not tool_loop_response. A duck-typed engine
-  # that lacks chat_response (the in-process test fixtures) falls back to the
-  # legacy response_text_content, which never croaks.
-  my $summary;
-  if ( $engine->can('chat_response') ) {
-    $summary = $engine->chat_response($response)->content // '';
-  } else {
-    my $data = $engine->parse_response($response);
-    $summary = $engine->response_text_content($data);
+  my ( $summary, $attempt ) = ( undef, 0 );
+  while (1) {
+    $attempt++;
+    my $response = await $engine->async_request_f($request);
+    last if eval { $summary = $self->_summary_text($engine, $response); 1 };
+    my $error = $@;
+    my $wait = $self->_retry_wait($error, $attempt);
+    die $error unless defined $wait;
+    $log->debugf('Raider summary request failed (%s), attempt %d of %d: retrying in %.3fs',
+      $error->kind, $attempt, $self->max_retries + 1, $wait);
+    await $self->_retry_delay_f({ engine => $engine }, $wait);
   }
 
   # Replace working history with summary
@@ -1441,6 +1440,22 @@ async sub compress_history_f {
   return $summary;
 }
 
+# Read the summary through the engine's public chat_response (core ADR 0028),
+# the parser chat_f uses: an error carried in a 200 body croaks instead of
+# yielding '' silently, and Gemini thought parts / <think> tags stay out of the
+# text -- the same reasons the tool loop reads its replies via
+# tool_loop_response (karr k85). This is a plain (non-tool) chat, so
+# chat_response is the right hook, not tool_loop_response. A duck-typed engine
+# that lacks chat_response (the in-process test fixtures) falls back to the
+# legacy response_text_content, which never croaks.
+sub _summary_text {
+  my ( $self, $engine, $response ) = @_;
+  return $engine->chat_response($response)->content // ''
+    if $engine->can('chat_response');
+  my $data = $engine->parse_response($response);
+  return $engine->response_text_content($data);
+}
+
 =method compress_history_f
 
     my $summary = await $raider->compress_history_f;
@@ -1457,6 +1472,11 @@ reports the new size.
 C<instructions> (optional) focus the summary: they are appended to the
 summary request after C<Additional instructions:>, as Claude Code's
 C</compact INSTRUCTIONS> does. Without them the request is unchanged.
+
+A summary request that fails with an error worth another try is sent again
+like the raid's own model requests (L</RETRYING A FAILED MODEL REQUEST>):
+the same C<max_retries>, C<retry_base_delay> and C<retry_max_delay>. Any
+other failure, and the last one, dies, and the history stays as it was.
 
 The summary is read through the engine's public C<chat_response> (the parser
 L<Langertha::Role::Chat/chat_f> uses), so an error carried in a 200 body croaks

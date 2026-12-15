@@ -4627,6 +4627,18 @@ has _run => (
   clearer   => '_clear_run',
 );
 
+# The text of a failed raid for the person (run.finished, --json): a
+# Langertha::Error's message without the croak position, any other error
+# without a trailing "at FILE line N." -- that is for the developer (k223).
+sub _run_error_text {
+  my ($self, $error) = @_;
+  return $error->message if blessed $error && $error->isa('Langertha::Error');
+  $error = "$error";
+  $error =~ s/ at \S+ line \d+\.?\s*\z//;
+  chomp $error;
+  return $error;
+}
+
 sub run_prompt {
   my ( $self, $text, %o ) = @_;
   return unless defined $text && length $text;
@@ -4666,8 +4678,7 @@ sub run_prompt {
     $result = $self->_await_background($result) if $o{wait_background};
     1;
   }) {
-    my $error = $@;
-    chomp $error;
+    my $error = $self->_run_error_text($@);
     # The raider marks the ends it knows (max_iterations, engine_error).
     return $self->end_run(failed => error => $error,
       reason => $self->_has_raider ? $self->_raider->_end_reason : undef);
@@ -5459,6 +5470,8 @@ sub explain_config {
 # One entry per mounted tool: name, source (engine:N, the 1-based mount
 # position -- the name the internal gate sees) and its effect classes from
 # Langertha::Raider::ToolEffects, undef when the table does not know it.
+# The configured MCP clients lead the engine's server list (_build_mcps), so
+# raider's own servers count on after them, as the gate numbers them (k222).
 sub _tool_effects_report {
   my ($self) = @_;
   my $n = scalar @{ $self->configured_mcp->clients };
@@ -5471,8 +5484,6 @@ sub _tool_effects_report {
 
 sub _tool_effects_class { 'Langertha::Raider::ToolEffects' }
 
-# The configured MCP clients lead the engine's server list (_build_mcps), so
-# raider's own servers count on after them, as the gate numbers them (k222).
 sub _binding_class { 'Langertha::Raider::Provider::Binding' }
 
 # One entry per tool name that project_tools names or an active pack

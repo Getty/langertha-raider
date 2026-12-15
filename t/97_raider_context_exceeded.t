@@ -217,11 +217,23 @@ subtest 'nothing to compact: the raid ends at once' => sub {
 
 subtest 'a summary that fails: the raid ends with the refusal, not with the summary error' => sub {
   my ( $raider, $engine, $compactions ) = raider_for(
-    [ $TOO_LONG, [ 500, [], { error => { message => 'summary broke', type => 'server_error' } } ] ]);
+    [ $TOO_LONG, [ 400, [], { error => { message => 'summary broke', type => 'invalid_request_error' } } ] ]);
   $raider->history([ { role => 'user', content => 'old '.( 'x ' x 300 ) }, { role => 'assistant', content => 'old' } ]);
   my ( $result, $err ) = raid_result($raider);
   ok(ref $err && $err->isa('Langertha::Error') && $err->kind eq 'context_exceeded', 'the error of the turn');
-  is($engine->requests, 2, 'the refused request and the summary');
+  is($engine->requests, 2, 'the refused request and the summary (a 400 is not retried)');
+  is($compactions, [], 'nothing was compacted');
+  is(scalar @{ $raider->history }, 2, 'the history is as it was');
+};
+
+subtest 'a retryable summary failure, retries off: the raid still ends with the refusal' => sub {
+  my ( $raider, $engine, $compactions ) = raider_for(
+    [ $TOO_LONG, [ 500, [], { error => { message => 'summary broke', type => 'server_error' } } ] ],
+    max_retries => 0 );
+  $raider->history([ { role => 'user', content => 'old '.( 'x ' x 300 ) }, { role => 'assistant', content => 'old' } ]);
+  my ( $result, $err ) = raid_result($raider);
+  ok(ref $err && $err->isa('Langertha::Error') && $err->kind eq 'context_exceeded', 'the error of the turn');
+  is($engine->requests, 2, 'the refused request and the summary, no retry');
   is($compactions, [], 'nothing was compacted');
   is(scalar @{ $raider->history }, 2, 'the history is as it was');
 };

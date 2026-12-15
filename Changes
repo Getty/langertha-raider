@@ -125,7 +125,7 @@ Revision history for Langertha-Raider
       waited for. New stream event model.retry. A failed request now dies
       with the engine's Langertha::Error instead of a "raid request
       failed" string. Connection failures and timeouts are not retried
-      yet. Requires Langertha 0.507.
+      yet. Requires Langertha 0.600.
 
     - Prompt caching is on by default for the anthropic engine: every
       request asks for Anthropic's automatic caching, and the last tool
@@ -156,6 +156,11 @@ Revision history for Langertha-Raider
       provider's usage tells it; a subagent's subagent_tokens and the trace
       token stats count the whole prompt, cached tokens included, on the
       Anthropic wire.
+
+    - A failed run's error text (run.finished, --json) no longer ends with
+      Perl's "at FILE line N."; summarising the history retries a
+      rate-limited or overloaded summary request like any other model
+      request.
 
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
