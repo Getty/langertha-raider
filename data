@@ -1,0 +1,19 @@
+---
+class: standard
+completed: 2026-12-15T10:14:02Z
+created: 2026-12-15T10:11:09Z
+id: 249
+priority: low
+started: 2026-12-15T10:14:02Z
+status: done
+tags:
+- docs
+- plugins
+title: 'Raider.pm =attr plugins: plugin names are resolved like core PluginHost, not
+  used as-is (from langertha k439)'
+updated: 2026-12-15T10:14:02Z
+---
+
+Core Role::PluginHost resolves a short plugin name through its candidate list (Langertha::Plugin::<Name>, then the name itself; the first candidate whose file exists wins, a broken one dies with its load error; ADR 0028 k436). Raider.pm =attr plugins still says plugin names are used as-is. Done: the POD describes the resolution as core does it (or links Langertha::Role::PluginHost).
+
+2026-12-15 10:13 Filed from stale core k439 text; Raider.pm =attr plugins already describes the prefix resolution (Langertha::Plugin::$name, LangerthaX::Plugin::$name, fully qualified as-is). Nothing to do; closed.
