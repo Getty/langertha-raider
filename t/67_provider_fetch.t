@@ -45,6 +45,10 @@ subtest 'target_url: what a command-line target may be' => sub {
     'localhost:'                           => qr/is no host/,
     '[::1]:'                               => qr/is no host/,
     '[foo]'                                => qr/is no host/,
+    '[::1'                                 => qr/no host/,
+    '[::1:8080'                            => qr/no host/,
+    'https://[::1'                         => qr/no host/,
+    'a[b.example'                          => qr/no host/,
   );
   for my $target ( sort keys %bad ) {
     like( dies { $f->target_url($target) }, $bad{$target}, "refused: '$target'" );

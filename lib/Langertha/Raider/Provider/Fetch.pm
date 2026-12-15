@@ -196,7 +196,8 @@ the well-known path itself. Without C<https://> a host needs a dot
 literal): a bare name such as C<acme> is a provider alias, never a host
 (ADR 0007, update 2026-10-25). Croaks with the
 reason on anything else: another scheme (C<http> included), userinfo, a
-query, a fragment, another path or a bare name.
+query, a fragment, another path, a bare name, or a bracket that does not
+enclose a whole IPv6 literal (C<[::1>, C<a[b.example>: names no host).
 
 =cut
 
@@ -218,6 +219,11 @@ sub target_url {
   croak 'provider target must not carry credentials (userinfo)' if defined $uri->userinfo;
   croak 'provider target must not carry a query' if defined $uri->query;
   croak 'provider target must not carry a fragment' if defined $uri->fragment;
+  # A bracket belongs only around a whole IPv6 literal: URI reads '[::1' as
+  # host '[' and port 1.
+  my $authority = $uri->authority // '';
+  croak "provider target '".$target."' names no host"
+    if $authority =~ /[\[\]]/ && $authority !~ /\A\[[^\[\]]+\](?::\d*)?\z/;
   my $host = $uri->host;
   croak "provider target '".$target."' names no host" unless defined $host && length $host;
   croak "provider target '".$target."' is no host: a host needs a dot (host.tld), a port (host:PORT), "
