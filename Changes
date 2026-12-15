@@ -138,6 +138,9 @@ Revision history for Langertha-Raider
       not for a cancel. plugin_after_llm_response gets the same $call
       HashRef as its third argument (stream, http_response, attempts).
 
+    - A subagent's raider embeds its session history only when the
+      application's does, instead of whenever the engine can.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a
