@@ -1,0 +1,31 @@
+---
+block_reason: Decisions (3) subagent model.retry forwarding, (4) public config names;
+  (1) waits on langertha#457; (5) on holmgang k115. Recommendations in the 2026-12-15
+  note.
+blocked: true
+claimed_at: 2026-12-15T08:10:22Z
+claimed_by: raider-ticketabbau
+class: standard
+created: 2026-12-10T03:33:15Z
+id: 223
+priority: medium
+started: 2026-12-15T00:44:51Z
+status: in-progress
+tags:
+- engine
+- claude-parity
+- needs:langertha#457
+title: 'Retry follow-ups: transport failures, the compression request, a subagent''s
+  model.retry, config keys'
+updated: 2026-12-15T08:10:22Z
+---
+
+Left open by k203 (e6d902d). (1) Connection failures and timeouts on Net::Async::HTTP arrive as plain strings and are not retried — waits on langertha#457 (public transport classifier). (2) The request compress_history_f makes itself is not retried. (3) A subagent's model.retry goes to Subagent->event, which drops non-journal types, so the person does not see a subagent waiting on a rate limit. (4) max_retries / retry_base_delay / retry_max_delay are attributes only: no config key, no flag. (5) Defaults are the worker's choice (4 retries, 1 s doubling, 60 s cap, a Retry-After above the cap ends the run) and more conservative than Claude Code — review against the parity bench. (6) The error text a person sees now ends with "at .../Raider.pm line N." and cuts the body at 500 characters.
+
+2026-12-15 00:45 Triage 2026-12-15 (main agent): (1) waits on langertha#457 (transport classifier) — stays; (2) compaction request not retried and (6) error text with 'at .../Raider.pm line N.' are fixes in the k203 sense — red tests in progress (raider-test-writer); (3) a subagent's model.retry reaching the person, (4) config keys/flag names for the retry attributes (public names, ADR 0017) and (5) defaults vs. Claude Code (needs the parity bench, holmgang k115) are decisions — to be blocked once (2)/(6) land.
+
+2026-12-15 00:50 2026-12-15 red tests: (6) t/262_run_error_text.t — a 400 and an exhausted 503 end with reason engine_error, provider message in the text, no trailing 'at FILE line N.' (Application::run_prompt chomps $@ and passes the Langertha::Error stringification to end_run). (2) t/263_compress_retry.t — compaction summary request: 429 then 200 is retried (2 requests, history replaced); 503 forever with max_retries 2 gives 3 requests and an untouched history; a 400 is not retried (passes already). Fix next: raider-worker.
+
+2026-12-15 01:07 2026-12-15 fixes (uncommitted): (6) Application::_run_error_text — Langertha::Error->message, else strip a trailing ' at FILE line N.'; raid-failure path of run_prompt. t/262 red -> PASS. (2) compress_history_f retries a retryable summary failure with the same max_retries/backoff (_retry_wait/_retry_delay_f), history untouched on final failure; no model.retry event for summary retries (close to item 3). t/263 red -> PASS. Side effect: t/97_raider_context_exceeded subtest 6 scripted a retryable 500 for the summary and expected no retry — test adjusted to a 400 (claim kept: the raid ends with the refusal).
+
+2026-12-15 08:10 2026-12-15: (2) and (6) landed in ae120a6. Left, none of them buildable without a decision or another repo: (1) waits on langertha#457 (public transport classifier). (3) decision: how a subagent's model.retry reaches the person — recommendation: forward it to the caller's stream as model.retry with an added agent/call field (additive per ADR 0034), journal it in the child only. (4) decision on public names (ADR 0017) — recommendation: config keys max_retries / retry_base_delay / retry_max_delay in .raider.yml (home and project; they send no key anywhere), no CLI flag beyond -o. (5) defaults vs. Claude Code: wait for the parity bench (holmgang k115).
