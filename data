@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T01:45:07Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:45:15Z
+created: 2026-12-04T13:27:41Z
+id: 197
+priority: medium
+started: 2026-12-14T23:59:25Z
+status: done
+tags:
+- test
+title: t/150 climbs a fixed eight levels and fails under a deep TMPDIR
+updated: 2026-12-15T01:45:15Z
+---
+
+t/150_permission_rules.t, the subtest "../ out of the root still lands on it", climbs eight ".." from the temporary root. With a TMPDIR more than about eight levels deep, the path does not reach / and the assertion fails. Found while fixing the CPAN Testers reports of 0.504.
+
+Done: the test climbs as many levels as the root is deep (plus a margin), so it holds for any TMPDIR. Shown with a TMPDIR deeper than eight levels.
+
+2026-12-15 00:24 2026-12-15: t/150 climbs the root's real depth + 2; new subtest builds a 12-deep root and shows the sized climb reaches / while eight levels do not. Green normally and with a TMPDIR ten levels deep; HEAD:t/150 fails under that TMPDIR. Uncommitted, waits for review.
+
+2026-12-15 01:45 Committed ff5c25b; on local main 64d5311.
