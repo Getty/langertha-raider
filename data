@@ -1,0 +1,20 @@
+---
+block_reason: 'Decision: should the project-selector glob in Config.pm treat ''**/''
+  as zero-or-more directories like the other three (widens matches)? Options + recommendation
+  in the note.'
+blocked: true
+class: standard
+created: 2026-12-01T02:13:34Z
+id: 190
+priority: low
+status: backlog
+tags:
+- decision
+- adr
+title: 'Decision: four glob-to-regex conversions with different meaning'
+updated: 2026-12-15T00:43:04Z
+---
+
+Config.pm:897 turns ** into .* (a/**/b does not match a/b), Permissions/Rule.pm:644 turns **/ into (?:.*/)? (a/**/b does match a/b), SearchTools.pm:347 also handles character classes and match-anywhere, Context/Skills.pm:532 has its own _glob_re. Merging changes behaviour: decide which meaning each place should have (ADR question) before any refactor.
+
+2026-12-15 00:42 Measured 2026-12-15 (main agent, reading only): three of the four already agree on '**/' = zero or more directories ((?:.*/)?): Permissions/Rule.pm _glob_regex (ADR 0021 'gitignore-style'), SearchTools.pm:347 (plus [..] classes and match-anywhere for a pattern without /, like ripgrep --glob), Context/Skills.pm:532 _glob_re (plus {a,b} braces and match-anywhere). The odd one is Config.pm:899 _glob_regex, used only for the path selectors of project-scoped tool settings (_match_selector, Config.pm:864): '**' -> '.*', so '~/work/**/repo' does not match ~/work/repo. Options: (a) Config follows the other three ('**/' may match zero directories) — a behaviour change for project selectors, widening a match; (b) keep Config as is and document the difference; (c) additionally one shared helper with switches (anywhere, braces, classes) — refactor only after (a)/(b). Recommendation: (a) then (c); the extras (braces, classes, anywhere) stay per caller because they are part of each tool's documented syntax. Needs the maintainer's word because (a) widens which projects a home-config selector applies to.
