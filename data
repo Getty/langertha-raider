@@ -1,0 +1,27 @@
+---
+claimed_at: 2026-12-15T11:49:47Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T11:49:54Z
+created: 2026-12-15T10:04:12Z
+id: 247
+priority: critical
+started: 2026-12-15T10:04:45Z
+status: done
+tags:
+- release
+- tests
+title: 'Tests load Test::Raider::Util before use lib ''t/lib'' (or without it): 15
+  files fail under make test on every smoker'
+updated: 2026-12-15T11:49:54Z
+---
+
+Found by bin/smoke langertha-raider (hub, 2026-12-15, log .smoke/logs/20261215-102847): FAIL on perl 5.36 and 5.40 with Can't locate Test/Raider/Util.pm for t/120_context_layout.t t/121_context_memory.t t/127_plugin_nested_memory.t t/251_mcp_config_entries.t t/253_config_mcp_keys.t t/254_mcp_server_stdio.t t/255_mcp_server_http.t t/257_application_mcp.t t/258_mcp_approval_answers.t t/259_mcp_reload_reconnect.t t/267_mcp_process_cleanup.t t/281_mcp_list_changed_and_output_limit.t t/283_mcp_journal_events.t t/32_hall_cli_args.t t/45_hall_cli_more.t.
+
+Cause: use runs at compile time in source order. These files say use Test::Raider::Util before use lib 't/lib' (t/120, t/121, t/127 have no use lib at all). maint/test passes -It/lib, so the checkout stays green; cpanm/make test on CPAN does not.
+
+Fix: every test that loads a module from t/lib has use lib 't/lib' (or the file's FindBin form) before that use. Red first: in the built dist (dzil build, then perl Makefile.PL && make test, or prove -b without -I t/lib) these files fail. Add a guard so it cannot come back (e.g. an xt or t check that every t/*.t using Test::Raider:: has use lib before it). Check: make test in the built dist green; the hub reruns bin/smoke langertha-raider.
+
+2026-12-15 11:12 Test-writer: use lib 't/lib' now comes before the first t/lib module in all 15 files. New guard t/02_test_lib_order.t: red before the fix (exactly the 15), green after. Built dist without -It/lib per worker report: Files=263 Tests=2443 PASS. The reviewer's own make test run in the built dist is pending.
+
+2026-12-15 11:49 Done in 64e9729 (local main fast-forwarded). Reviewer: make test in a freshly built dist without -It/lib, Files=263 Tests=2443 PASS. Worktree: t/02 t/165 t/180 t/306 PASS.
