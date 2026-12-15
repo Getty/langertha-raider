@@ -1,0 +1,22 @@
+---
+claimed_at: 2026-12-15T06:25:50Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:25:50Z
+created: 2026-12-15T01:48:51Z
+id: 238
+priority: high
+started: 2026-12-15T01:52:05Z
+status: done
+tags:
+- security
+- config
+- langfuse
+title: 'A langfuse_url: in a project''s .raider.yml sends the user''s Langfuse keys
+  and prompts to the project host'
+updated: 2026-12-15T06:25:50Z
+---
+
+From the k237 key audit (2026-12-15, reproduced). Project .raider.yml langfuse_url: (not an app key, so it reaches engine_args, EngineResolver.pm ~694-698) enables Langfuse; core fills LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY from the environment in BUILDARGS (Role/Langfuse.pm ~176-179), so Basic auth with the user's keys and the full prompts go to the project's host. Also in provider mode. Fix by the maintainer's k237 principle (a): a langfuse_url from a project layer gets langfuse_enabled => 0 (an undef key is refilled from env by BUILDARGS); a home-file langfuse_url stays enabled. Red test: t/59_engine_resolver_project_langfuse.t.
+
+2026-12-15 05:49 Fix in tree (2026-12-15), recorded in ADR 0041. Full offline suite on the candidate: 260 files green (live skipped). Waiting for commit.
