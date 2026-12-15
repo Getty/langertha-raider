@@ -5,9 +5,10 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( put tmpdir );
+use Test::Raider::Util qw( put spew_json tmpdir );
 isolate_home();
 use Encode qw( decode_utf8 );
+use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
@@ -19,6 +20,14 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY DEEPSEEK_API_KEY
 delete $ENV{CLAUDE_CONFIG_DIR};
 
 sub project { tmpdir() }
+
+# A project's settings env is applied only in a folder Claude Code trusts
+# (k240): the trust record in the home's .claude.json.
+sub trust {
+  my ( $dir ) = @_;
+  spew_json( path($ENV{HOME})->child('.claude.json'),
+    { projects => { path($dir)->realpath->stringify => { hasTrustDialogAccepted => JSON::MaybeXS->true } } } );
+}
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 
 subtest 'Context::reload: memory, settings, env, skills' => sub {
@@ -26,6 +35,7 @@ subtest 'Context::reload: memory, settings, env, skills' => sub {
   put($p, 'CLAUDE.md', "First rule.\n");
   put($p, '.claude/settings.json', '{ "env": { "K157_VAR": "one", "K157_KEEP": "kept" } }');
   put($p, '.claude/skills/alpha/SKILL.md', skill('alpha'));
+  trust($p);
   local $ENV{K157_KEEP} = 'before';
   my $c = Langertha::Raider::Context->new(root => "$p");
   $c->apply_env;

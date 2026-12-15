@@ -473,6 +473,16 @@ sub _resolve_file {
           unless $top && ( length $prefix || $self->_is_home_file );
         next;
       }
+      if ($key eq 'plugins' && !( length $prefix || $self->_is_home_file )) {
+        # A project file's plugins: would load and construct any class
+        # (Langertha::Role::PluginHost) with the engine's arguments: foreign
+        # code a cloned repository chose. Only the home file and -o pass them.
+        push @ignored, {
+          key    => $name eq 'top' ? 'plugins' : $name.'.plugins',
+          reason => 'plugins of a project config are not loaded until the project is approved',
+        };
+        next;
+      }
       if ($key eq 'engine' && $name ne $prefix.'top' && $name ne $prefix.'default') {
         push @ignored, { key => $name.'.engine', reason => 'engine: inside an engine section' };
         next;
@@ -1305,6 +1315,12 @@ C<label> of the file it was read from, and C<selectors>, the
 L</project_tools_matches> -- information only, it mounts nothing. A
 C<project_tools> that is not read (in a project file, or inside a section)
 is listed in C<ignored>.
+
+A C<plugins:> of the project file, at the top level or in a section, never
+reaches the engine: it is listed in C<ignored> (key C<plugins>, or
+C<SECTION.plugins>) and a C<plugins:> of the home file applies instead.
+Engine plugins come from the home file and C<-o plugins=> only, until a
+project can be approved for them (ADR 0041).
 
 =cut
 

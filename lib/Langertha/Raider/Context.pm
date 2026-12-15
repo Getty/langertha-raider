@@ -11,6 +11,7 @@ use Langertha::Raider::Context::Settings;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context::Skills;
 use Langertha::Raider::Context::Agents;
+use Langertha::Raider::MCP::Config;
 use Langertha::Raider::SkillResolver;
 use Langertha::Raider::SkillResolver::Catalog;
 use Langertha::Raider::SkillResolver::Sources;
@@ -163,6 +164,7 @@ sub settings_class { 'Langertha::Raider::Context::Settings' }
 sub plugins_class  { 'Langertha::Raider::Context::Plugins' }
 sub skills_class   { 'Langertha::Raider::Context::Skills' }
 sub agents_class   { 'Langertha::Raider::Context::Agents' }
+sub mcp_config_class { 'Langertha::Raider::MCP::Config' }
 sub skill_resolver_class   { 'Langertha::Raider::SkillResolver' }
 sub catalog_resolver_class { 'Langertha::Raider::SkillResolver::Catalog' }
 sub sources_resolver_class { 'Langertha::Raider::SkillResolver::Sources' }
@@ -675,15 +677,52 @@ sub prompt_items {
   return @items;
 }
 
+=attr trust
+
+    my $t = $context->trust;   # { trusted => 1, dir => '/home/me/dev', source => '~/.claude.json projects["/home/me/dev"]' }
+
+Whether the project directory is trusted:
+L<Langertha::Raider::MCP::Config/trust> (ADR 0029 E<sect>7,
+C<hasTrustDialogAccepted> in Claude Code's global config) for the project
+directory of the layout, with L</home> and the person's
+C<CLAUDE_CONFIG_DIR> (L</original_env>). L</apply_env> reads it before it
+sets anything, so a project's settings C<env> (C<HOME>,
+C<CLAUDE_CONFIG_DIR>) cannot make the folder trusted. Untrusted outside
+the Claude layout. Read again by L</reload>.
+
+=cut
+
+has trust => (
+  is         => 'ro',
+  isa        => 'HashRef',
+  init_arg   => undef,
+  lazy_build => 1,
+);
+
+sub _build_trust {
+  my ( $self ) = @_;
+  return { trusted => 0, dir => undef, source => undef } unless $self->claude_layout;
+  return $self->mcp_config_class->new(
+    root              => $self->root,
+    project_dir       => $self->layout->project_dir->stringify,
+    claude_layout     => 1,
+    home              => $self->home,
+    claude_config_dir => $self->original_env('CLAUDE_CONFIG_DIR'),
+  )->trust;
+}
+
 =method apply_env
 
     my @keys = $context->apply_env;
 
 Sets the C<env> of the Claude settings (ADR 0019 E<sect>3) in C<%ENV> of
 this process, so tools and their subprocesses see it, as in Claude Code; a
-value there replaces the one in the environment. Runs once per object --
-later calls only return the keys. Nothing outside the Claude layout.
-Returns the names of the keys set (L</applied_env>).
+value there replaces the one in the environment. The C<env> of the
+project's F<.claude/settings.json> and F<.claude/settings.local.json>
+counts only in a trusted folder (L</trust>, read before anything is set);
+elsewhere only the user's own settings file's C<env> is set (ADR 0041).
+Runs once per object -- later calls only return the keys. Nothing outside
+the Claude layout. Returns the names of the keys set (L</applied_env>).
 
 =attr applied_env
 
@@ -716,7 +755,7 @@ sub apply_env {
   my ( $self ) = @_;
   unless ($self->_env_done) {
     $self->_env_done(1);
-    my $values = $self->settings ? $self->settings->env_values : {};
+    my $values = $self->_env_to_apply;
     # A key an earlier run set that the settings no longer carry: back to what it was.
     for my $key (grep { !exists $values->{$_} } @{ $self->applied_env }) {
       my $before = delete $self->_env_before->{$key};
@@ -730,6 +769,14 @@ sub apply_env {
     }
   }
   return @{ $self->applied_env };
+}
+
+# The settings env apply_env sets: every file's in a trusted folder, else
+# the user file's alone. The trust is read first, before %ENV changes.
+sub _env_to_apply {
+  my ( $self ) = @_;
+  my $settings = $self->settings or return {};
+  return $self->trust->{trusted} ? $settings->env_values : $settings->env_values('user');
 }
 
 =method original_env
@@ -754,8 +801,8 @@ sub original_env {
     $context->reload;
 
 Reads everything again that was read from disk: the layout mode, the
-memory files, the settings (and their C<env>, applied again -- a key the
-settings no longer carry gets back the value it had before), the enabled
+memory files, the trust, the settings (and their C<env>, applied again --
+a key the settings no longer carry gets back the value it had before), the enabled
 plugins, the skill catalogue and the agent catalogue, as C</reload> in the
 REPL does. What was decided from the constructor arguments (C<--claude>, C<claude:>, C<--bare>,
 the explicit skill directories) stays. The nested F<CLAUDE.md> files
@@ -768,7 +815,7 @@ sub reload {
   my ( $self ) = @_;
   $self->$_ for qw( clear_layout clear_memory clear_settings clear_plugins
     clear_skill_roots clear_skill_catalog clear_skill_resolver clear_agent_roots
-    clear_agent_catalog clear_agents_md );
+    clear_agent_catalog clear_agents_md clear_trust );
   $self->_env_done(0);
   $self->apply_env;
   return $self;
@@ -878,6 +925,7 @@ What C<config explain> shows of the context, plain data (JSON-safe):
         permissions => { allow => N, ask => N, deny => N,
                          additional_directories => N, default_mode => undef|'...' },
         env         => [ 'NAME', ... ],                  # names only, never values
+        env_not_applied => [ 'NAME', ... ],              # project env of an untrusted folder
         enabled_plugins => [ 'name@market', ... ],       # enabled ones
         hooks       => { PreToolUse => N, ... },         # matcher groups per event
         ignored     => [ { key, source }, ... ],
@@ -963,6 +1011,7 @@ sub _settings_report {
   my $p = $s->permissions;
   my $enabled = $s->enabled_plugin_map;
   my $hooks = $s->hooks;
+  my $apply = $self->_env_to_apply;
   return {
     files       => [ map { { label => $_->{label}, exists => $_->{exists}, error => $_->{error} } } @{ $s->files } ],
     permissions => {
@@ -970,6 +1019,7 @@ sub _settings_report {
       default_mode => $p->{default_mode} ? $p->{default_mode}{value} : undef,
     },
     env             => [ sort keys %{ $s->env } ],
+    env_not_applied => [ sort grep { !exists $apply->{$_} } keys %{ $s->env } ],
     enabled_plugins => [ sort grep { $enabled->{$_} } keys %$enabled ],
     hooks           => { map { $_ => scalar @{ $hooks->{$_} } } keys %$hooks },
     ignored         => [ map { { key => $_->{key}, source => $_->{source} } } @{ $s->ignored } ],

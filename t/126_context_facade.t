@@ -8,7 +8,7 @@ use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
 use lib 't/lib';
-use Test::Raider::Util qw( put tmpdir );
+use Test::Raider::Util qw( put spew_json tmpdir );
 
 # HOME is a temp dir, CLAUDE_CONFIG_DIR unset: the Claude directory is
 # <home>/.claude. Every project is a temp dir beside the home, not below it,
@@ -23,6 +23,14 @@ $ENV{HOME} = "$home";
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 sub project { tmpdir() }
 sub ctx { Langertha::Raider::Context->new(@_) }
+
+# A project's settings env is applied only in a folder Claude Code trusts
+# (k240): the trust record in the home's .claude.json.
+sub trust {
+  my ( $dir ) = @_;
+  spew_json( path($ENV{HOME})->child('.claude.json'),
+    { projects => { path($dir)->realpath->stringify => { hasTrustDialogAccepted => JSON::MaybeXS->true } } } );
+}
 sub names { [ map { $_->{name} } $_[0]->skill_catalog->skills ] }
 
 # The home: native and Claude skills, one installed and enabled plugin.
@@ -151,6 +159,7 @@ subtest 'apply_env: the settings env into %ENV, once' => sub {
   put($p, 'CLAUDE.md', "x\n");
   put($p, '.claude/settings.json', '{ "env": { "RAIDER_T126_A": "one", "RAIDER_T126_B": 2 } }');
   put($p, '.claude/settings.local.json', '{ "env": { "RAIDER_T126_A": "local" } }');
+  trust($p);
   local $ENV{RAIDER_T126_A} = 'before';
   local $ENV{RAIDER_T126_B};
   my $c = ctx(root => "$p");

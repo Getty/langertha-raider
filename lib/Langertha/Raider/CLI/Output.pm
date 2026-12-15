@@ -312,8 +312,12 @@ sub config_report {
     $self->emit('  ', $self->c(meta => 'permissions: '), join(', ', map { $_.' '.$perm->{$_} } qw( allow ask deny )),
       ( defined $perm->{default_mode} ? ', default mode '.$perm->{default_mode} : '' ),
       ( $perm->{additional_directories} ? ', '.$perm->{additional_directories}.' additional directories' : '' ), "\n");
-    $self->emit('  ', $self->c(meta => 'env: '), join(', ', @{ $st->{env} }), $self->c(meta => ' (set for tools)'), "\n")
-      if @{ $st->{env} };
+    my %held = map { $_ => 1 } @{ $st->{env_not_applied} // [] };
+    my @set = grep { !$held{$_} } @{ $st->{env} };
+    $self->emit('  ', $self->c(meta => 'env: '), join(', ', @set), $self->c(meta => ' (set for tools)'), "\n")
+      if @set;
+    $self->emit('  ', $self->c(warn => 'env not applied: '.join(', ', sort keys %held).' (the project folder is not trusted)'), "\n")
+      if %held;
     $self->emit('  ', $self->c(meta => 'hooks: '), join(', ', map { $_.' ('.$st->{hooks}{$_}.')' } sort keys %{ $st->{hooks} }),
       $self->c(meta => ' (not run yet)'), "\n") if %{ $st->{hooks} };
     $self->emit('  ', $self->c(meta => 'enabled plugins: '), join(', ', @{ $st->{enabled_plugins} }), "\n")

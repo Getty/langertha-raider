@@ -1,7 +1,10 @@
-title: the env of .claude/settings.json is set for the tools
+title: the env of .claude/settings.json is set for the tools of a trusted folder
 files:
   CLAUDE.md: "Project.\n"
   .claude/settings.json: '{ "env": { "RAIDER_SCENARIO_VAR": "from-settings" } }'
+# A project's settings env is applied only in a folder Claude Code trusts (k240).
+home:
+  .claude.json: '{ "projects": { "{{ROOT}}": { "hasTrustDialogAccepted": true } } }'
 prompt: Show the variable.
 script:
   - tool_calls:

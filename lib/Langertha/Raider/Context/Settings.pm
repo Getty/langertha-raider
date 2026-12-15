@@ -416,8 +416,12 @@ included, is skipped.
 =method env_values
 
     local @ENV{ keys %$values } = values %$values;
+    my $mine = $settings->env_values('user');   # the user file's alone
 
-L</env> without the sources: C<< { KEY => value } >>.
+L</env> without the sources: C<< { KEY => value } >>. With C<@scopes>
+(C<user>, C<project>, C<local>) only the files of those scopes are merged,
+a later one still winning -- for a folder that is not trusted, whose
+project and local C<env> is not applied (ADR 0019 E<sect>3).
 
 =cut
 
@@ -428,25 +432,28 @@ has env => (
   lazy_build => 1,
 );
 
-sub _build_env {
-  my ( $self ) = @_;
+sub _build_env { $_[0]->_env_of(qw( user project local )) }
+
+# The env of the files of @scopes merged per key, a later file winning.
+sub _env_of {
+  my ( $self, @scopes ) = @_;
+  my %want = map { $_ => 1 } @scopes;
   my %out;
-  for my $src ($self->_sources) {
-    my ( $data, $label ) = @$src;
-    my $env = $data->{env};
+  for my $file (grep { $_->{data} && $want{ $_->{scope} } } @{ $self->_loaded }) {
+    my $env = $file->{data}{env};
     next unless ref $env eq 'HASH';
     for my $key (keys %$env) {
       my $value = $env->{$key};
       next unless $self->_is_string($value);
-      $out{$key} = { value => ''.$value, source => $label };
+      $out{$key} = { value => ''.$value, source => $file->{label} };
     }
   }
   return \%out;
 }
 
 sub env_values {
-  my ( $self ) = @_;
-  my $env = $self->env;
+  my ( $self, @scopes ) = @_;
+  my $env = @scopes ? $self->_env_of(@scopes) : $self->env;
   return { map { $_ => $env->{$_}{value} } keys %$env };
 }
 

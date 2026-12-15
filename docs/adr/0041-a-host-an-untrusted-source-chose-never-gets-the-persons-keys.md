@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-15
 - Tags: security, config, engines, mcp
-- karr: k237 (maintainer decision, option a); applied in k238, k241, k242; open: k239, k240
+- karr: k237 (maintainer decision, option a); applied in k238, k239, k240, k241, k242
 
 ## Context
 
@@ -43,6 +43,16 @@ same rule.
 - **Claude settings `env` (k242).** A `CLAUDE_CONFIG_DIR` that only a project's settings set
   does not count as the person's. MCP approvals use the value from before `apply_env`
   (ADR 0029, update under the approval table).
+- **Project `plugins:` (k239).** A `plugins:` of a project's `.raider.yml` or
+  `.raider/config.yml` (top level, `default:` or an engine section) is not passed to the
+  engine and nothing of it is constructed: core loads any `+Class` and hands it the
+  engine's arguments. `config explain` lists it as ignored; a `plugins:` of the home file
+  and `-o plugins=` still pass. A project can bring plugins only once it can be approved
+  for them (k213).
+- **Claude settings `env` (k240).** The `env` of a project's `.claude/settings.json` and
+  `.claude/settings.local.json` is applied only in a trusted folder (ADR 0029 §7 trust,
+  computed from the person's own environment before any `env` is applied); the user's own
+  settings `env` applies everywhere (ADR 0019 §3, update).
 - What the person passes explicitly wins. Raider never blocks a key the person handed to a
   host they named.
 
@@ -51,6 +61,7 @@ same rule.
 - A project that relied on the person's environment key for its own `url:` now gets no
   key. The engine then fails with the provider's auth error. The fix is a `-k`, `-o
   api_key=` or `-o url=` by the person, or an `api_key:` in the project file.
-- Open cases, each a card with options and a recommendation: a project's `plugins:`
-  (k239), and the routing variables a project's settings `env` may set
-  (`LANGERTHA_ENGINE_*_URL`, `XDG_CONFIG_HOME`, `LANGFUSE_URL`; k240).
+- A project that loaded engine plugins from its own config file loses them; the person
+  puts them in the home file or passes `-o plugins=`.
+- A project whose `.claude/settings*.json` `env` raider used to apply gets it only after
+  the folder is trusted in Claude Code (or the person sets the variables themselves).

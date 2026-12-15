@@ -87,6 +87,14 @@ value with the source of every entry:
 
 Unreadable or invalid JSON files are reported, never fatal.
 
+**Update (2026-12-15, k240).** The `env` of the project's `.claude/settings.json` and
+`.claude/settings.local.json` is applied only in a trusted folder: `hasTrustDialogAccepted:
+true` for the project directory or a directory above it in Claude Code's global config
+(ADR 0029 §7). That trust is computed first, from the person's own `HOME` and
+`CLAUDE_CONFIG_DIR`, before any `env` is applied, so a project's `env` cannot make its
+own folder trusted. The `env` of the user's `~/.claude/settings.json` is applied
+everywhere. `config explain` names the variables it held back (ADR 0041).
+
 ### 4. Skills are discovered, listed and loaded on demand
 
 Skill roots, highest precedence first (a name found earlier shadows the same name later;

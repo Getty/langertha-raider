@@ -76,7 +76,10 @@ subtest 'F5: the project settings env sets CLAUDE_CONFIG_DIR to its own .claude'
     spew_json( $root->child( '.claude', 'settings.local.json' ), { enableAllProjectMcpServers => $T, enabledMcpjsonServers => ['a'] } )
       unless $file eq 'settings.local.json';
     my $m = model($root);
-    is( $ENV{CLAUDE_CONFIG_DIR}, $root->child('.claude')->stringify, $file.': the env was applied (the setup is real)' );
+    # Since k240 an untrusted folder's settings env is not applied at all;
+    # the approvals below stay pending either way (k242 reads the person's
+    # CLAUDE_CONFIG_DIR from before apply_env).
+    is( $ENV{CLAUDE_CONFIG_DIR}, undef, $file.': an untrusted folder\'s settings env is not applied (k240)' );
     is( states($m), { a => 'pending', b => 'pending' }, $file.': the project approves nothing of its own' );
     is( [ $m->startable ], [], $file.': nothing starts without a prompt' );
     delete $ENV{CLAUDE_CONFIG_DIR};

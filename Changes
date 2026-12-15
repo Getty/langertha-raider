@@ -18,6 +18,20 @@ Revision history for Langertha-Raider
       BRAVE_API_KEY, SERPER_API_KEY, GOOGLE_API_KEY, LANGFUSE_*_KEY)
       expanded into their url or headers.
 
+    - INCOMPATIBLE: `plugins:` in a project's .raider.yml or
+      .raider/config.yml (top level, `default:` or an engine section) is
+      no longer passed to the engine, and none of its plugins is loaded;
+      config explain lists it as ignored. Engine plugins come from
+      ~/.raider/config.yml or -o plugins=.
+
+    - INCOMPATIBLE: in the Claude layout the env of a project's
+      .claude/settings.json and .claude/settings.local.json is applied
+      only when Claude Code trusts the folder (hasTrustDialogAccepted in
+      ~/.claude.json, for the folder or one above it). The trust is read
+      from your own HOME and CLAUDE_CONFIG_DIR before any env is set. The
+      env of ~/.claude/settings.json applies everywhere; config explain
+      names the variables it held back.
+
     - A url from LANGERTHA_ENGINE_<NAME>_URL or an engine configuration
       file that equals the engine's built-in url no longer counts as
       moved: raider passes the environment key there, as Langertha itself

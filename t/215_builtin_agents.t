@@ -195,6 +195,9 @@ subtest 'max_agent_depth: default 3, the Claude env var, the config key first' =
   my $set = root();
   $set->child('.claude/settings.json')->touchpath->spew_utf8('{ "env": { "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "2" } }');
   $set->child('CLAUDE.md')->spew_utf8("x\n");
+  # A project's settings env is applied only in a folder Claude Code trusts (k240).
+  path( $ENV{HOME} )->child('.claude.json')->spew_utf8(
+    JSON::MaybeXS->new->encode( { projects => { $set->realpath->stringify => { hasTrustDialogAccepted => JSON::MaybeXS->true } } } ) );
   my $app = mock_app( root => "$set" );
   is( $app->max_agent_depth, 2, 'from the Claude settings env' );
   delete $ENV{CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH};
