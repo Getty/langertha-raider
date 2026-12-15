@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T01:47:55Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:48:03Z
+created: 2026-12-10T03:33:37Z
+id: 225
+priority: medium
+started: 2026-12-15T00:02:38Z
+status: done
+tags:
+- docs
+- adr
+title: 'ADR addenda after k203, k207, k209: model.retry event, new public attributes,
+  concurrent read group, run.started reasoning_effort'
+updated: 2026-12-15T01:48:03Z
+---
+
+Pure prose. (1) ADR 0013/0034: new stream event model.retry (k203) and the optional reasoning_effort field of run.started (k209), both additive in version 1. (2) ADR 0017 public list: Langertha::Raider attributes max_retries, retry_base_delay, retry_max_delay; async_tools entry { concurrent => 1 } without a handler (k207). (3) ADR 0027 section 9 still names agent as the only concurrent tool (k207). (4) ADR 0036: the constructor-only _on_retry slot is a future observe point. (5) ADR 0026: the cache-count claim (k219).
+
+2026-12-15 00:02 All five addenda written: ADR 0034 Update (model.retry, run.started reasoning_effort, additive in v1); ADR 0017 Update (max_retries/retry_base_delay/retry_max_delay, async_tools {concurrent=>1} without code; _on_retry internal); ADR 0027 §9 update line (six read-only stock tools as concurrent read group; covers k221's ADR line); ADR 0036 Update (_on_retry as future observe point); ADR 0026 Update (cache-count claim wrong on Anthropic wire, k219/k224). Facts checked in bin/raider MACHINE OUTPUT, Raider.pm, Application.pm. Prose only, waits for the release-manager's commit.
+
+2026-12-15 01:47 Committed 29134a2; on local main 64d5311.
