@@ -94,6 +94,27 @@ my $loop = IO::Async::Loop->new;
   __PACKAGE__->meta->make_immutable;
 }
 
+{
+  # Counts both hooks by the per-call ctx id.
+  package K134::Count;
+  use Moose;
+  use Future::AsyncAwait;
+  extends 'Langertha::Plugin';
+  has pre => (is => 'ro', default => sub { {} });
+  has post => (is => 'ro', default => sub { {} });
+  async sub plugin_before_tool_call {
+    my ( $self, $name, $input, $ctx ) = @_;
+    $self->pre->{ $ctx->{id} }++;
+    return ( $name, $input );
+  }
+  async sub plugin_after_tool_call {
+    my ( $self, $name, $input, $result, $ctx ) = @_;
+    $self->post->{ $ctx->{id} }++;
+    return $result;
+  }
+  __PACKAGE__->meta->make_immutable;
+}
+
 sub raider {
   my ( @script ) = @_;
   my $mcp    = K134::MCP->new;
@@ -105,6 +126,7 @@ sub raider {
     no_session_embeddings => 1,
     plugins               => [
       '+K134::After',
+      '+K134::Count',
       '+Langertha::Raider::Plugin::Events' => { on_event => sub {
         my ( $type, %payload ) = @_;
         push @events, { type => $type, %payload };
@@ -224,6 +246,27 @@ subtest 'a raider_wait cut off by a cancel gets a cancelled tool.result' => sub 
     cancelled => 1,
   }, 'with the cancelled tool result';
   is $raider->metrics->{tool_calls}, 1, 'the cut-off wait counts as a tool call';
+};
+
+# raider_abort ends the raid on the spot, but its call is a call like any other:
+# the before-hook ran for it, so the after-hook and the tool.result must too (k228).
+subtest 'raider_abort gets its after-hook and its tool.result' => sub {
+  my ( $raider, $engine, $mcp, $after, $events ) = raider(
+    { tool_calls => [ [ raider_abort => { reason => 'stop here' } ] ] },
+  );
+  my ( $count ) = grep { $_->isa('K134::Count') } @{ $raider->plugin_instances };
+  my $r = run_f($raider->raid_f('abort'));
+  is $r->type, 'abort', 'the raid ends on the abort';
+  is $r->content, 'stop here', 'with its reason';
+
+  is [ sort keys %{ $count->pre } ], [ 'tc1' ], 'one call, by its ctx id (the tool call id of the model)';
+  is $count->pre, { tc1 => 1 }, 'plugin_before_tool_call ran once for it';
+  is $count->post,  { tc1 => 1 }, 'plugin_after_tool_call ran once for it';
+  is [ map { $_->[0] } @{ $after->seen } ], [ 'raider_abort' ], 'the after-hook saw raider_abort';
+  is events_of($events, 'raider_abort'),
+    [ [ 'tool.call', 'c1', 'dispatched' ], [ 'tool.result', 'c1', 'succeeded' ] ],
+    'raider_abort has its tool.result under its own call id';
+  every_call_has_one_result($events, 'every tool.call has exactly one tool.result');
 };
 
 done_testing;

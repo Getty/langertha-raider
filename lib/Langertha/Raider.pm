@@ -3453,8 +3453,15 @@ async sub _dispatch_tool_call_f {
       $tool_t0, $remaining_tcs, $results, $self_result, $ctx)
       if $self_result->{type} eq 'question' || $self_result->{type} eq 'pause';
 
-    return $self->_abort_raid($state, $self_result)
-      if $self_result->{type} eq 'abort';
+    # An abort passed plugin_before_tool_call, so it gets its
+    # plugin_after_tool_call too (core's contract: only a skipped call misses
+    # it, k228): a result carrying the reason, appended to no conversation --
+    # the raid ends here.
+    if ($self_result->{type} eq 'abort') {
+      await $self->_after_tool_call_f($state, $iter, $name, $input, $tool_t0,
+        { content => [{ type => 'text', text => $self_result->{reason} }] }, undef, $ctx);
+      return $self->_abort_raid($state, $self_result);
+    }
 
     if ($self_result->{type} eq 'wait') {
       $result = await $self->_wait_self_tool_f(

@@ -141,6 +141,10 @@ Revision history for Langertha-Raider
     - A subagent's raider embeds its session history only when the
       application's does, instead of whenever the engine can.
 
+    - raider_abort passes through plugin_after_tool_call like every other
+      call that passed plugin_before_tool_call, so plugins and the event
+      stream see its result.
+
   [Claude Code layout and skills]
     - A settings path that is not a plain file, such as a directory, is
       reported as unreadable without being read: some systems read a
