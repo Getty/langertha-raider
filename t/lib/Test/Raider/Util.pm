@@ -13,7 +13,7 @@ use Test2::Tools::Compare qw( is );
 
 our @EXPORT_OK = qw(
   buffer collect events every_call_has_one_result put result_for run_f
-  spew_json text_of
+  spew_json text_of tmpdir
 );
 
 =head1 DESCRIPTION
@@ -175,5 +175,24 @@ sub text_of {
   my $c = $m->{content};
   return ref $c ? join( '', map { $_->{text} // '' } @$c ) : $c // '';
 }
+
+=func tmpdir
+
+    my $root = tmpdir();
+
+A fresh temporary directory as a realpath'd L<Path::Tiny>. The directory is
+removed at process exit: the helper keeps the C<Path::Tiny> object (and with it
+the cleanup) alive in a file-scoped list, so a test does not have to hold it.
+
+=cut
+
+my @TMPDIRS;
+
+sub tmpdir {
+  my $dir = Path::Tiny->tempdir;
+  push @TMPDIRS, $dir;
+  return $dir->realpath;
+}
+
 
 1;

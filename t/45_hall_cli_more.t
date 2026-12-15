@@ -9,6 +9,7 @@ use warnings;
 use Test2::V0;
 use Path::Tiny;
 use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use JSON::MaybeXS ();
 use YAML::PP;
 use lib 't/lib';
@@ -39,7 +40,7 @@ sub run_hall_cli_in {
 }
 
 sub new_hall_dir {
-  my $dir = path( tempdir( CLEANUP => 1 ) )->realpath;
+  my $dir = tmpdir();
   $dir->child('.raider-hall.socket')->touch;
   return "$dir";
 }

@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use JSON::MaybeXS ();
 use Path::Tiny;
@@ -34,7 +34,7 @@ YAML
 
 ok(Langertha::Raider::Application->is_journal_type($_), "$_ is a journal type") for qw( mcp.server mcp.tools_changed );
 
-my $root = path(tempdir(CLEANUP => 1))->realpath;
+my $root = tmpdir();
 my @events;
 my $app = mock_app( root => "$root", permission_mode => 'bypassPermissions',
   on_event => sub { push @events, [ @_ ] },

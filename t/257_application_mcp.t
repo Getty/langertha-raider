@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use Path::Tiny;
 use lib "$FindBin::Bin/lib";
@@ -34,7 +34,7 @@ sub home_mcp {
 
 sub app {
   my ( %args ) = @_;
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   my @events;
   my $app = mock_app( root => "$root", on_event => sub { push @events, [ @_ ] }, %args );
   return ( $app, \@events, $root );

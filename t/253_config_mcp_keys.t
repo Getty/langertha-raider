@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
@@ -19,7 +19,7 @@ my $home = path(isolate_home())->realpath;
 $ENV{HOME} = "$home";
 
 sub spew_yaml { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_utf8(ref $data ? YAML::PP->new->dump_string($data) : $data) }
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 sub config { Langertha::Raider::Config->new( root => "$_[0]" ) }
 sub reset_home { $home->child('.raider')->remove_tree }
 

@@ -6,10 +6,9 @@ use utf8;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 my $home = isolate_home();
 use Encode qw( decode_utf8 );
-use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::CLI;
@@ -40,7 +39,7 @@ delete @ENV{qw( VISUAL EDITOR )};
   __PACKAGE__->meta->make_immutable;
 }
 
-sub project { path(tempdir( CLEANUP => 1 ))->realpath }
+sub project { tmpdir() }
 
 sub claude_project {
   my $p = project();
@@ -213,8 +212,8 @@ subtest '/memory lists, /memory N edits and reloads' => sub {
 # macOS has the temporary directories behind a symbolic link (/var): a file
 # that is not there yet is named by its real path too, as one that is.
 subtest '/memory: a home behind a symbolic link' => sub {
-  my $real = path(tempdir( CLEANUP => 1 ))->realpath;
-  my $link = path(tempdir( CLEANUP => 1 ))->realpath->child('home');
+  my $real = tmpdir();
+  my $link = tmpdir()->child('home');
   symlink "$real", "$link" or die "symlink: $!";
   local $ENV{HOME} = "$link";
   my ( $cmds, $read ) = commands_for(app_for(claude_project()));

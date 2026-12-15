@@ -99,13 +99,6 @@ has claude_home => (
   lazy_build => 1,
 );
 
-sub _build_claude_home {
-  my ( $self ) = @_;
-  return unless defined $self->home || length( $ENV{CLAUDE_CONFIG_DIR} // '' );
-  my $dir = $self->home_class->claude_home($self->home);
-  return defined $dir ? $dir->stringify : undef;
-}
-
 =attr config_claude
 
 The effective C<claude:> value of the raider config: true, false, or

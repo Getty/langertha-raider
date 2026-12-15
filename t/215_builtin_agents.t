@@ -10,7 +10,7 @@ BEGIN {
   eval { require Langertha::Engine::Virtual; 1 }
     or plan skip_all => 'needs Langertha::Engine::Virtual (Langertha 0.504 or later)';
 }
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use Test::Raider::MockAI qw( mock_app );
@@ -20,7 +20,7 @@ use Langertha::Raider::Subagent;
 delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY RAIDER_HALL_SOCKET RAIDER_PACK_DIRS
   CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH )};
 
-sub root { path( tempdir( CLEANUP => 1 ) )->realpath }
+sub root { tmpdir() }
 
 sub names { [ map { $_->name } map { @{ $_->tools } } @{ $_[0] } ] }
 

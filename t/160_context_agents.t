@@ -3,13 +3,12 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env );
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 use Langertha::Raider::Context::Agents;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context;
@@ -22,10 +21,10 @@ use Langertha::Raider::CLI;
 local %ENV = %ENV;
 clear_engine_env();
 delete $ENV{CLAUDE_CONFIG_DIR};
-my $home = path(tempdir(CLEANUP => 1))->realpath;
+my $home = tmpdir();
 $ENV{HOME} = "$home";
 
-my $w = path(tempdir(CLEANUP => 1))->realpath;
+my $w = tmpdir();
 sub agent_md {
   my ( %fm ) = @_;
   my $body = delete $fm{body} // 'Body.';
@@ -33,7 +32,7 @@ sub agent_md {
 }
 sub catalog { Langertha::Raider::Context::Agents->new(@_) }
 sub names { [ map { $_->{name} } $_[0]->agents ] }
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 
 subtest 'roots: recursive walk, hidden skipped, precedence, shadowing' => sub {
   put($w, 'a/reviewer.md', agent_md(name => 'reviewer', description => 'Reviews code.'));
@@ -309,7 +308,7 @@ subtest 'context: roots per layout' => sub {
 };
 
 subtest 'context: CLAUDE_CONFIG_DIR is the user Claude directory' => sub {
-  my $cfg = path(tempdir(CLEANUP => 1))->realpath;
+  my $cfg = tmpdir();
   put($cfg, 'agents/from-config-dir.md', agent_md(description => 'via CLAUDE_CONFIG_DIR'));
   local $ENV{CLAUDE_CONFIG_DIR} = "$cfg";
   my $p = project();

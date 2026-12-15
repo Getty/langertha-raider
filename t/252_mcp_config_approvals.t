@@ -3,13 +3,12 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( spew_json );
+use Test::Raider::Util qw( spew_json tmpdir );
 use Langertha::Raider::Config;
 use Langertha::Raider::Context::Settings;
 use Langertha::Raider::MCP::Config;
@@ -35,7 +34,7 @@ sub reset_home {
 # A project below a parent dir (so trust can be inherited) with .mcp.json
 # servers a, b and c.
 sub project {
-  my $parent = path(tempdir(CLEANUP => 1))->realpath;
+  my $parent = tmpdir();
   my $root = $parent->child('proj');
   $root->mkpath;
   spew_json($root->child('.mcp.json'), { mcpServers => { map { $_ => { command => 'srv-'.$_ } } qw( a b c ) } });

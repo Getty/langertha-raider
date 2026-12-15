@@ -6,7 +6,7 @@ use Test2::V0;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test::Raider::Env qw( clear_engine_env isolate_home );
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use YAML::PP ();
@@ -20,7 +20,7 @@ $ENV{HOME} = "$home";
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 
 sub cli {
-  my $root = path(tempdir( CLEANUP => 1 ))->realpath;
+  my $root = tmpdir();
   $root->child('CLAUDE.md')->spew_utf8("# p\n");
   $root->child('.mcp.json')->spew_raw($json->encode({ mcpServers => {
     db  => { command => 'npx', args => [ '-y', 'dbhub' ] },

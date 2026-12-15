@@ -6,7 +6,7 @@ use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
 isolate_home();
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use Path::Tiny;
 use Langertha::Raider::CLI;
 
@@ -15,7 +15,7 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY DEEPSEEK_API_KEY
 
 sub project {
   my (%files) = @_;
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   $root->child($_)->touchpath->spew_utf8($files{$_}) for keys %files;
   return $root;
 }

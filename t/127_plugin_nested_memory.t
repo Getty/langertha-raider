@@ -4,6 +4,7 @@ use strict;
 use warnings;
 use Test2::V0;
 use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::Plugin::NestedMemory;
@@ -12,7 +13,7 @@ local %ENV = %ENV;
 delete $ENV{CLAUDE_CONFIG_DIR};
 $ENV{HOME} = tempdir(CLEANUP => 1);
 
-my $root = path(tempdir(CLEANUP => 1))->realpath;
+my $root = tmpdir();
 sub put { my $f = $root->child($_[0]); $f->parent->mkpath; $f->spew_utf8($_[1]); $f }
 put('CLAUDE.md', "top\n");
 put('a/CLAUDE.md', "rule of a\n");
@@ -58,7 +59,7 @@ subtest 'which calls count' => sub {
 };
 
 subtest 'only in the Claude layout' => sub {
-  my $raider = path(tempdir(CLEANUP => 1))->realpath;
+  my $raider = tmpdir();
   $raider->child('.raider')->mkpath;
   $raider->child('sub')->mkpath;
   $raider->child('sub', 'CLAUDE.md')->spew_utf8("nested\n");

@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use JSON::MaybeXS ();
 use Path::Tiny;
@@ -28,7 +28,7 @@ my $script = path($FindBin::Bin)->child('lib', 'mcp-test-server.pl')->realpath->
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 
 sub project {
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   $root->child('CLAUDE.md')->spew_utf8("# p\n");
   $root->child('.mcp.json')->spew_raw($json->encode({ mcpServers => {
     map { $_ => { command => $^X, args => [ $script, 'normal' ] } } qw( a b c )

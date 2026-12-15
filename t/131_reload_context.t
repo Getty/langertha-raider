@@ -5,10 +5,9 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 isolate_home();
 use Encode qw( decode_utf8 );
-use File::Temp qw( tempdir );
 use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
@@ -19,7 +18,7 @@ delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY DEEPSEEK_API_KEY
   GROQ_API_KEY MISTRAL_API_KEY GEMINI_API_KEY K157_VAR K157_KEEP )};
 delete $ENV{CLAUDE_CONFIG_DIR};
 
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
 
 subtest 'Context::reload: memory, settings, env, skills' => sub {

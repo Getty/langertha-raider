@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use IO::Async::Loop;
 use JSON::MaybeXS ();
@@ -19,7 +19,7 @@ $ENV{HOME} = "$home";
 my $script = path($FindBin::Bin)->child('lib', 'mcp-test-server.pl')->realpath->stringify;
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 my $loop = IO::Async::Loop->new;
-my $root = path(tempdir(CLEANUP => 1))->realpath;
+my $root = tmpdir();
 
 sub config {
   my ( %env ) = @_;

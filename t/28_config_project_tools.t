@@ -5,12 +5,11 @@ use strict;
 use warnings;
 use utf8;
 use Test2::V0;
-use File::Temp qw( tempdir );
 use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
-use Test::Raider::Util qw( buffer );
+use Test::Raider::Util qw( buffer tmpdir );
 isolate_home();
 use Langertha::Raider::Config;
 use Langertha::Raider::CLI;
@@ -29,7 +28,7 @@ sub yaml { ref $_[0] ? YAML::PP->new->dump_string($_[0]) : $_[0] }
 # A fresh home with ~/.raider/config.yml (unless undef); HOME points at it.
 sub home {
   my ( $content ) = @_;
-  my $home = path(tempdir(CLEANUP => 1))->realpath;
+  my $home = tmpdir();
   if (defined $content) {
     $home->child('.raider')->mkpath;
     $home->child('.raider', 'config.yml')->spew_utf8(yaml($content));
@@ -43,7 +42,7 @@ sub project {
   my ( %arg ) = @_;
   my $root = defined $arg{in}
     ? $arg{in}->child($arg{name} // 'proj')
-    : path(tempdir(CLEANUP => 1))->realpath->child('proj');
+    : tmpdir()->child('proj');
   $root->mkpath;
   if (defined $arg{config}) {
     $root->child('.raider')->mkpath;

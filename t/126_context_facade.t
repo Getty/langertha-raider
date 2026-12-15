@@ -3,13 +3,12 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
 use lib 't/lib';
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 
 # HOME is a temp dir, CLAUDE_CONFIG_DIR unset: the Claude directory is
 # <home>/.claude. Every project is a temp dir beside the home, not below it,
@@ -18,11 +17,11 @@ use Test::Raider::Util qw( put );
 local %ENV = %ENV;
 delete $ENV{$_} for grep { /_API_KEY$/ } keys %ENV;
 delete $ENV{CLAUDE_CONFIG_DIR};
-my $home = path(tempdir(CLEANUP => 1))->realpath;
+my $home = tmpdir();
 $ENV{HOME} = "$home";
 
 sub skill { "---\ndescription: $_[0]\n---\nbody of $_[0]\n" }
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 sub ctx { Langertha::Raider::Context->new(@_) }
 sub names { [ map { $_->{name} } $_[0]->skill_catalog->skills ] }
 

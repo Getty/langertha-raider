@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use JSON::MaybeXS ();
 use Path::Tiny;
@@ -25,8 +25,8 @@ my $json   = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 # A home with one raider-home server (writes its pid) and a Claude Code
 # project whose .mcp.json server nobody approved.
 sub setup {
-  my $home = path(tempdir(CLEANUP => 1))->realpath;
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $home = tmpdir();
+  my $root = tmpdir();
   my $pidfile = $home->child('server.pid');
   my $pending = $home->child('pending.pid');
   $home->child('.raider')->mkpath;

@@ -4,6 +4,7 @@ use warnings;
 use Test2::V0;
 use Path::Tiny;
 use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
 isolate_home();
@@ -284,7 +285,7 @@ sub run_in {
 }
 
 sub new_hall {
-  my $dir = path( tempdir( CLEANUP => 1 ) )->realpath;
+  my $dir = tmpdir();
   $dir->child('.raider-hall.socket')->touch;
   return $dir;
 }

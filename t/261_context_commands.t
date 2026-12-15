@@ -10,7 +10,7 @@ use Langertha::Raider::Context;
 use Langertha::Raider::Context::Plugins;
 use Langertha::Raider::Context::Skills;
 use lib 't/lib';
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 
 # Commands are skills: a commands root is searched recursively for *.md,
 # named by the path with ':' between directories, kind 'command'. A skill
@@ -26,7 +26,7 @@ use Test::Raider::Util qw( put );
 local %ENV = %ENV;
 delete $ENV{$_} for grep { /_API_KEY$/ } keys %ENV;
 delete $ENV{CLAUDE_CONFIG_DIR};
-my $home = path(tempdir(CLEANUP => 1))->realpath;
+my $home = tmpdir();
 $ENV{HOME} = "$home";
 
 sub cmd   { "---\ndescription: $_[0]\n---\nbody of $_[0] \$ARGUMENTS\n" }
@@ -195,7 +195,7 @@ subtest 'the context: roots per mode' => sub {
   put($home, '.claude/settings.json', '{ "enabledPlugins": { "helper@m": true } }');
 
   my $project = sub {
-    my $p = path(tempdir(CLEANUP => 1))->realpath;
+    my $p = tmpdir();
     put($p, '.raider/commands/dup.md', cmd('dup from .raider/commands'));
     put($p, '.raider/commands/proj/native.md', cmd('project native'));
     put($p, '.claude/commands/both.md', cmd('both from .claude/commands'));
@@ -207,7 +207,7 @@ subtest 'the context: roots per mode' => sub {
   my $cnames = sub { [ map { $_->{name} } grep { $_->{kind} eq 'command' } $_[0]->skill_catalog->skills ] };
 
   # Native: a plain directory (a .claude/ would make it Claude mode), no Claude layout.
-  my $native = path(tempdir(CLEANUP => 1))->realpath;
+  my $native = tmpdir();
   put($native, '.raider/commands/dup.md', cmd('dup from .raider/commands'));
   my $n = $ctx->(root => "$native");
   is($n->mode, 'native', 'native mode');

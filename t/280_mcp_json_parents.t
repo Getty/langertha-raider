@@ -3,12 +3,11 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( spew_json );
+use Test::Raider::Util qw( spew_json tmpdir );
 use Langertha::Raider::Config;
 use Langertha::Raider::Context::Settings;
 use Langertha::Raider::MCP::Config;
@@ -43,7 +42,7 @@ subtest 'home .mcp.json reaches a project below it' => sub {
 };
 
 subtest 'nearer file wins per name, whole entry' => sub {
-  my $base = path(tempdir(CLEANUP => 1))->realpath;
+  my $base = tmpdir();
   my $proj = $base->child('a', 'b');
   $proj->mkpath;
   spew_json($base->child('.mcp.json'), { mcpServers => { x => { command => 'far', args => ['1'] }, only_far => { command => 'f' } } });
@@ -59,7 +58,7 @@ subtest 'nearer file wins per name, whole entry' => sub {
 };
 
 subtest 'broken parent file is reported, not fatal' => sub {
-  my $base = path(tempdir(CLEANUP => 1))->realpath;
+  my $base = tmpdir();
   my $proj = $base->child('p');
   $proj->mkpath;
   $base->child('.mcp.json')->spew_utf8('{not json');
@@ -68,7 +67,7 @@ subtest 'broken parent file is reported, not fatal' => sub {
 };
 
 subtest 'approval by name works for a parent-dir server' => sub {
-  my $base = path(tempdir(CLEANUP => 1))->realpath;
+  my $base = tmpdir();
   my $proj = $base->child('p');
   $proj->mkpath;
   spew_json($base->child('.mcp.json'), { mcpServers => { up => { command => 'u' } } });
@@ -79,7 +78,7 @@ subtest 'approval by name works for a parent-dir server' => sub {
 };
 
 subtest 'bypassPermissions + skipDangerousModePermissionPrompt approves project servers' => sub {
-  my $base = path(tempdir(CLEANUP => 1))->realpath;
+  my $base = tmpdir();
   my $proj = $base->child('p');
   $proj->mkpath;
   spew_json($proj->child('.mcp.json'), { mcpServers => { a => { command => 'a' }, b => { command => 'b' } } });

@@ -5,16 +5,15 @@ use warnings;
 use Test2::V0;
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( put );
+use Test::Raider::Util qw( put tmpdir );
 isolate_home();
-use File::Temp qw( tempdir );
 use Path::Tiny;
 use YAML::PP ();
 use Langertha::Raider::Config;
 use Langertha::Raider::Context;
 use Langertha::Raider::CLI;
 
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 
 subtest 'Config: type file passes through, bad items croak' => sub {
   my $c = Langertha::Raider::Config->new(root => '' . project());

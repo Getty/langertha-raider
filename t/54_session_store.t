@@ -6,13 +6,11 @@ use warnings;
 use utf8;
 use Test2::V0;
 use File::Temp qw( tempdir );
-use JSON::MaybeXS ();
 use POSIX ();
 use Path::Tiny;
 use Langertha::Raider::SessionStore;
-
-my $json = JSON::MaybeXS->new(utf8 => 1);
-sub lines { map { $json->decode($_) } path($_[0])->lines_raw({ chomp => 1 }) }
+use lib 't/lib';
+use Test::Raider::Util qw( events );
 
 subtest 'create: id, file, line 1, .gitignore' => sub {
   my $root = tempdir(CLEANUP => 1);
@@ -26,7 +24,7 @@ subtest 'create: id, file, line 1, .gitignore' => sub {
   ok($store->is_id($s->id), 'is_id');
   is(path($s->path)->stringify, path($root, '.raider', 'sessions', $s->id.'.jsonl')->stringify, 'journal path');
   is(path($root, '.raider', '.gitignore')->slurp_utf8, "sessions/\nlib/\n", '.gitignore written');
-  is([ lines($s->path) ], [ {
+  is([ events($s->path) ], [ {
     v => 1, seq => 1, time => $t, type => 'session.created',
     id => $s->id, scope => 'project', root => path($root)->absolute->stringify,
     principal => 'bjorn', raider => $Langertha::Raider::SessionStore::VERSION,
@@ -47,7 +45,7 @@ subtest 'append: v, seq, time, type, UTF-8' => sub {
   is($s->next_run, 'r1', 'first run');
   my $e = $s->append('message', run => 'r1', role => 'user', content => "grüß\ndich");
   is($e->{seq}, 2, 'seq continues after session.created');
-  my @l = lines($s->path);
+  my @l = events($s->path);
   like($l[1], { v => 1, seq => 2, type => 'message', run => 'r1', content => "grüß\ndich", time => T() },
     'read back');
   is(scalar path($s->path)->lines_raw, 2, 'one line per event');
@@ -103,7 +101,7 @@ subtest 'reopen continues seq and runs' => sub {
   is($o->append('run.started', run => 'r3')->{seq}, 4, 'seq goes on');
   is(scalar @{ $o->journal->events }, 3, 'the journal as it was on opening');
   $o->release;
-  is([ map { $_->{seq} } lines(path($store->path_of($id))) ], [ 1 .. 4 ], 'one sequence in the file');
+  is([ map { $_->{seq} } events(path($store->path_of($id))) ], [ 1 .. 4 ], 'one sequence in the file');
 };
 
 subtest 'crash: a cut-off last line' => sub {

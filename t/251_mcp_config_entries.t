@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
 use lib 't/lib';
@@ -17,7 +17,7 @@ my $home = path(isolate_home())->realpath;
 $ENV{HOME} = "$home";
 
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
-my $root = path(tempdir(CLEANUP => 1))->realpath;
+my $root = tmpdir();
 
 sub model {
   my ( $servers, %args ) = @_;

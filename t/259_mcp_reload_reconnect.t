@@ -3,7 +3,7 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use FindBin;
 use Path::Tiny;
 use Scalar::Util qw( refaddr );
@@ -50,7 +50,7 @@ sub addrs { [ map { refaddr $_ } @_ ] }
 
 subtest '/reload: unchanged servers keep running, changed and removed ones are stopped, new ones start' => sub {
   home_mcp( keep => undef, change => undef, drop => undef );
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   my $app = mock_app( root => "$root", script => [ { text => 'one' }, { text => 'two' } ] );
   $app->run('first');
   my %pid = map { $_ => pid_of($app, $_) } qw( keep change drop );
@@ -77,7 +77,7 @@ subtest '/reload: unchanged servers keep running, changed and removed ones are s
 
 subtest '/mcp reconnect' => sub {
   home_mcp( one => undef, two => undef );
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   my $app = mock_app( root => "$root", script => [ { text => 'one' } ] );
   $app->run('first');
   my %pid = map { $_ => pid_of($app, $_) } qw( one two );
@@ -97,7 +97,7 @@ subtest '/mcp reconnect' => sub {
 
 subtest 'config explain and /mcp' => sub {
   home_mcp( good => undef );
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   $root->child('.raider')->mkpath;
   $root->child('.raider', 'config.yml')->spew_utf8("mcp:\n  proj:\n    command: x\n  old:\n    type: sse\n    url: https://x\n");
   my $out_text = '';
@@ -131,7 +131,7 @@ subtest 'config explain and /mcp' => sub {
 };
 
 subtest '/mcp is a built-in; a custom command of that name wins (ADR 0030 §3)' => sub {
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   my $output = Langertha::Raider::CLI::Output->new( out => Test::Raider::StringOut->new(\my $text), color => 0 );
   my $app = Langertha::Raider::CLI->new( root => "$root", engine_name => 'openai', api_key => 'x' );
   my $commands = Langertha::Raider::CLI::Commands->new( app => $app, output => $output );
@@ -147,7 +147,7 @@ subtest '/mcp is a built-in; a custom command of that name wins (ADR 0030 §3)' 
 subtest 'a failed server shows its stderr in /mcp' => sub {
   $home->child('.raider')->mkpath;
   $home->child('.raider', 'config.yml')->spew_utf8("mcp:\n  bad:\n    command: \"$^X\"\n    args: [ \"$script\", exit ]\n");
-  my $root = path(tempdir(CLEANUP => 1))->realpath;
+  my $root = tmpdir();
   my $out_text = '';
   my $output = Langertha::Raider::CLI::Output->new( out => Test::Raider::StringOut->new(\$out_text), color => 0 );
   my $app = Langertha::Raider::CLI->new( root => "$root", engine_name => 'openai', api_key => 'x' );

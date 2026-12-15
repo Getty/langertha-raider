@@ -4,14 +4,14 @@
 use strict;
 use warnings;
 use Test2::V0;
-use File::Temp qw( tempdir );
+use Test::Raider::Util qw( tmpdir );
 use Path::Tiny;
 use Langertha::Raider::Context::Layout;
 
 # Everything lives below one real temp base: $home is $ENV{HOME}, $cfg is
 # $ENV{CLAUDE_CONFIG_DIR}, $out is a place outside the home. The real
 # ~/.claude is never read.
-my $base = path(tempdir(CLEANUP => 1))->realpath;
+my $base = tmpdir();
 my $home = $base->child('home');
 my $cfg  = $base->child('claude-config');
 my $out  = $base->child('outside');

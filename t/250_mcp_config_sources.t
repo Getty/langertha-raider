@@ -9,7 +9,7 @@ use Path::Tiny;
 use YAML::PP ();
 use lib 't/lib';
 use Test::Raider::Env qw( isolate_home );
-use Test::Raider::Util qw( spew_json );
+use Test::Raider::Util qw( spew_json tmpdir );
 use Langertha::Raider::Config;
 use Langertha::Raider::Context;
 use Langertha::Raider::Context::Plugins;
@@ -28,7 +28,7 @@ $ENV{HOME} = "$home";
 my $json = JSON::MaybeXS->new( canonical => 1, utf8 => 1 );
 sub spew_yaml { my ( $file, $data ) = @_; path($file)->parent->mkpath; path($file)->spew_utf8(YAML::PP->new->dump_string($data)) }
 
-sub project { path(tempdir(CLEANUP => 1))->realpath }
+sub project { tmpdir() }
 
 sub reset_home {
   $home->child($_)->remove_tree for qw( .claude .raider );
@@ -139,7 +139,7 @@ subtest 'home directory: the home file is the project file, scope raider-home' =
 subtest 'CLAUDE_CONFIG_DIR moves the global config' => sub {
   reset_home();
   my $root = project();
-  my $ccd = path(tempdir(CLEANUP => 1))->realpath;
+  my $ccd = tmpdir();
   spew_json($ccd->child('.claude.json'), { mcpServers => { moved => $stdio->('moved') } });
   spew_json($home->child('.claude.json'), { mcpServers => { stay => $stdio->('stay') } });
   local $ENV{CLAUDE_CONFIG_DIR} = "$ccd";
@@ -180,7 +180,7 @@ subtest 'broken files are reported, never fatal' => sub {
 # A plugin installed and enabled for the project.
 sub install_plugin {
   my ( %p ) = @_;
-  my $dir = path(tempdir(CLEANUP => 1))->realpath;
+  my $dir = tmpdir();
   spew_json($dir->child('.claude-plugin/plugin.json'), { name => $p{name}, %{ $p{manifest} // {} } });
   spew_json($dir->child($_), $p{files}{$_}) for keys %{ $p{files} // {} };
   my $index = $home->child('.claude/plugins/installed_plugins.json');
