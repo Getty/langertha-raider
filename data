@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T01:43:51Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:43:58Z
+created: 2026-12-12T21:13:29Z
+id: 234
+priority: medium
+started: 2026-12-12T21:39:30Z
+status: done
+tags:
+- tests
+- live
+- provider
+title: 't/82: Scaleway-Live-Pin an aktuellen Core-Default angleichen'
+updated: 2026-12-15T01:43:58Z
+---
+
+Review-Befund aus k184: t/82_live_raider.t pinnt für Scaleway llama-3.1-8b-instruct, während der Core den EOL-Pin durch llama-3.3-70b-instruct ersetzt hat. Den Raider-Live-Pin an das aktuelle Familienmuster angleichen und den Pin statisch/ohne Provider-Aufruf nachweisen.
+
+2026-12-15 00:24 2026-12-15: core's own live tests do not pin Scaleway, so t/82 drops its model line and the engine default (llama-3.3-70b-instruct) applies. Offline proof in t/83: Scaleway block has no model =>, llama-3.1-8b-instruct appears nowhere in t/82, Langertha::Engine::Scaleway->default_model is not the retired one. Red against HEAD:t/82 on those three, green now.
+
+2026-12-15 01:43 Committed 44f401a (with k235); on local main 64d5311. Full offline suite on the candidate PASS (255 files, 2226 tests).
