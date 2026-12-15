@@ -1,0 +1,24 @@
+---
+block_reason: 'Decision: ADR 0022/0034 addendum for the missing hooks. Recommendation
+  in the note.'
+blocked: true
+claimed_at: 2026-12-15T00:55:27Z
+claimed_by: raider-ticketabbau
+class: standard
+created: 2026-10-25T06:30:21Z
+id: 174
+priority: low
+started: 2026-12-15T00:55:12Z
+status: in-progress
+tags:
+- hooks
+- events
+- needs-decision
+title: 'Kompaktierung + fehlende Hooks (P2): context.compacted, PreCompact/PostCompact,
+  SessionEnd, StopFailure, PermissionRequest, tool_use_id fuer PreToolUse'
+updated: 2026-12-15T00:55:27Z
+---
+
+Aus Events-Audit 2026-10-25 / ADR 0034. compress_history_f laeuft ohne Event und Hook (Claude Code: system/compact_boundary, PreCompact/PostCompact, SessionStart compact). SessionEnd, StopFailure, PermissionRequest nicht gefeuert; PreToolUse ohne tool_use_id (ADR 0022 Follow-up). Braucht ADR-Nachtrag zu 0022/0034.
+
+2026-12-15 00:55 Triage 2026-12-15: context.compacted exists since k211 (7a0962f) for the safety net; the rest needs the ADR 0022/0034 addendum the card names: PreCompact/PostCompact (with Claude Code's input fields), SessionEnd, StopFailure, PermissionRequest, tool_use_id on PreToolUse. Recommendation: one addendum adopting Claude Code's names and input fields 1:1, built on the k212 pipeline points.
