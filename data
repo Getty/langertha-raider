@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-15T01:46:25Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:46:32Z
+created: 2026-12-10T04:12:19Z
+id: 228
+priority: low
+started: 2026-12-15T00:22:36Z
+status: done
+tags:
+- hooks
+- engine
+title: raider_abort passes plugin_before_tool_call but never plugin_after_tool_call
+updated: 2026-12-15T01:46:32Z
+---
+
+Noted during k204. The raider_abort self-tool call runs plugin_before_tool_call and never reaches plugin_after_tool_call, against the comment above _dispatch_tool_call_f ("exactly once") and core's wording that only a skipped call misses the hook. Similar: a question/pause self-tool gets its plugin_after_tool_call only on respond_f, never if it is not answered. Not unambiguous enough to fix without a decision; belongs with the run-end point of ADR 0036 (k212). The full table of what a plugin sees per raid ending is in the notes of k204.
+
+2026-12-15 00:22 Analysis 2026-12-15: core's contract decides the abort case — Langertha Plugin.pm:118-124 'A skipped call never reaches this hook' (only a skipped call misses it; ADR 0017 rule 3 leaves the contract with core), Raider.pm:3331-3339 says 'exactly once'; Raider.pm:3456-3457 returns _abort_raid without _after_tool_call_f, so Events records tool.call without tool.result. Fix: run _after_tool_call_f with a result carrying the reason before _abort_raid, nothing appended to the conversation. Red test: a plugin counting before/after by ctx id on a raider_abort raid expects 1/1. The unanswered pause (after-hook only in respond_f) stays for the run-end point of ADR 0036 -> noted on k212. Drift for core: Plugin.pm:115 still says Raider passes no $call (core k414 covers it per k204).
+
+2026-12-15 00:40 2026-12-15 red test: t/101_raider_self_tool_results.t subtest 'raider_abort gets its after-hook and its tool.result' (plugin counting by ctx id = model tool call id tc1): before 1 passes; after-hook count, tool.result for c1 and every_call_has_one_result fail. Fix next: raider-worker.
+
+2026-12-15 00:53 2026-12-15 fix (uncommitted): _dispatch_tool_call_f runs _after_tool_call_f with the abort reason as result before _abort_raid; nothing appended to the conversation, Result keeps the reason. t/101 red -> PASS; t/81, 85, 86, 91, 96, 99, 143 PASS. Pause case left for k212.
+
+2026-12-15 01:46 Committed 448a20f; on local main 64d5311. Unanswered pause stays with k212.
