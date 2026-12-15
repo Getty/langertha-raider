@@ -1,0 +1,27 @@
+---
+claimed_at: 2026-12-15T01:46:10Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:46:17Z
+created: 2026-12-10T04:58:42Z
+id: 229
+priority: medium
+started: 2026-12-15T00:23:00Z
+status: done
+tags:
+- subagent
+- cost
+title: A subagent's raider still embeds its session history although the main run
+  turned it off
+updated: 2026-12-15T01:46:17Z
+---
+
+Found by k205's differences table. ADR 0028 turns session embeddings off for the application's raider (no_session_embeddings from the session_embeddings setting); a subagent's raider is built without that argument, so the engine's auto-detection applies and it embeds its history whenever the engine can — embedding calls nobody asked for. ADR 0028 says nothing about subagents; t/176 exists around this. Decide: follow the main run (likely) or keep. With k205 the fix is one line in the shared argument list and removing the entry from the intended-differences list of t/177.
+
+2026-12-15 00:23 Analysis 2026-12-15: ADR 0028's principle covers it — embeddings only when a reader is mounted and 'the application decides'; §3's exception is only for Langertha::Raider used directly, and a subagent's raider is built by the application (Subagent.pm:2279-2300 via Application::_raider_args). Fix: move no_session_embeddings from 'own' (Application.pm:4415) into _raider_args, empty %MAIN_ONLY in t/177 (that is the red test). t/176 guards the k160 lost-future bug only because the subagent embeds: move it to a directly used Langertha::Raider with an embedding engine (or a scenario mounting a history tool) so it keeps testing something.
+
+2026-12-15 00:40 2026-12-15 red tests: t/177 %MAIN_ONLY empty + child no_session_embeddings equals main's (red: missing on the subagent). t/176 rebuilt as a directly used Langertha::Raider on Engine::OpenAI against the stub engine — green, and red against a copy with the k160 DEMOLISH fix neutered ('Suspended async sub ...simple_embedding_f lost its returning future'), so it stays meaningful after the fix. Fix next: raider-worker.
+
+2026-12-15 00:53 2026-12-15 fix (uncommitted): no_session_embeddings moved from the main raider's own args into the shared _raider_args (Application.pm), 'own' removed (no other user); session_embeddings POD names subagents. t/177 red -> PASS; t/176, t/90, t/220, t/266 and subagent files t/161-163, 166, 169, 211, 216, 244, 291, 305 PASS.
+
+2026-12-15 01:46 Committed 2566734 + ee3792e (Changes); on local main 64d5311.
