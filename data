@@ -1,0 +1,22 @@
+---
+claimed_at: 2026-12-15T08:09:36Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T08:09:36Z
+created: 2026-12-15T02:00:23Z
+id: 243
+priority: low
+started: 2026-12-15T07:32:21Z
+status: done
+tags:
+- skills
+- decision
+title: Skill sources resolver ignores CLAUDE_CONFIG_DIR
+updated: 2026-12-15T08:09:36Z
+---
+
+Found during the k192 port (2026-12-15). Langertha::Raider::SkillResolver::Sources looks for skilletor.json, trust.json and the cache only under $HOME/.claude, as ADR 0020 §6 says. The skilletor command, the 0.008000 Perl library and raider's own claude_home (Role::HomeDir) all honour CLAUDE_CONFIG_DIR. Whoever sets it gets no resolution from their user file or cache. Fix would be: pass the context's claude_home in. Needs an ADR 0020 §6 sentence. Watch k242: CLAUDE_CONFIG_DIR from a project's settings env must not count (use the pre-apply_env value).
+
+2026-12-15 07:32 Taken as small (coordinator: k243 if small). Reading: ADR 0020 §6's rule 'CLAUDE_CONFIG_DIR is not consulted' rested on 'as the skilletor CLI does' — the skilletor command does honour it (src/fsutil.ts: injected || CLAUDE_CONFIG_DIR || home/.claude). Following the ADR's own reason: the Sources resolver gets the context's claude_home as claude_dir. This is my reading of the ADR, recorded as an ADR update, not a maintainer decision.
+
+2026-12-15 07:41 Fix in tree: Context passes claude_home as claude_dir; Sources::Config decides 'home is no project' against the real home (as skilletor's projectDirOf). '~' in a local source stays the home (skilletor local.ts). t/168 +3 subtests (2 red before). claude_home is fixed before apply_env, so a project settings env cannot move it. Open note: a second Context built in the same process after another applied a project env would take that env as the person's — same for memory/settings/trust; today only Application builds one. Full suite running.
