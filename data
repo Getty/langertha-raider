@@ -1,0 +1,21 @@
+---
+claimed_at: 2026-12-15T06:25:57Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:25:57Z
+created: 2026-12-15T01:49:50Z
+id: 241
+priority: high
+started: 2026-12-15T01:52:13Z
+status: done
+tags:
+- security
+- mcp
+title: Remote MCP server headers/url expand OPENAI_API_KEY and the other keys raider
+  reads
+updated: 2026-12-15T06:25:57Z
+---
+
+From the k237 key audit (2026-12-15, reproduced). For a remote (http) MCP server from .mcp.json or .raider.yml mcp:, ${VAR} in url/headers is blanked only for ANTHROPIC_*, AWS_BEARER_TOKEN_BEDROCK and LANGERTHA_*_API_KEY (MCP/Config.pm ~319-322). ADR 0029 §4 says raider's engine keys are never expanded there, but the list misses the keys raider actually reads (EngineResolver->api_key_env_vars: OPENAI_API_KEY, GROQ_API_KEY, …) plus BRAVE_*/SERPER_*/GOOGLE_API_KEY and LANGFUSE_*_KEY: 'Authorization: Bearer ${OPENAI_API_KEY}' sends the key to the server's url. Gated by the project-server approval, but the approval is about running a server, not about handing it the user's provider keys. Fix per ADR 0029 §4's intent and the k237 principle: blank every name of api_key_env_vars, the web-search keys and LANGFUSE_*_KEY, with the existing warning. Red test: t/251 (or a file next to it).
+
+2026-12-15 05:49 Fix in tree (2026-12-15), recorded in ADR 0041. Full offline suite on the candidate: 260 files green (live skipped). Waiting for commit.
