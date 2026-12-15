@@ -1,0 +1,25 @@
+---
+claimed_at: 2026-12-15T01:47:09Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:47:17Z
+created: 2026-12-10T03:33:26Z
+id: 224
+priority: low
+started: 2026-12-15T00:44:58Z
+status: done
+tags:
+- engine
+- events
+title: 'model.usage carries no input_includes_cache: subagent token counts and trace
+  token stats under-report on Anthropic with caching'
+updated: 2026-12-15T01:47:17Z
+---
+
+Left open by k219 (3229dbb). The tracked prompt size is fixed, but the model.usage event has no input_includes_cache, so consumers that add up input themselves (Subagent subagent_tokens, Trace token_stats) leave out cached tokens on the Anthropic wire once prompt caching is on (k206). Display only. Adding the field is an additive change to a public stream format (ADR 0013/0034). Also: ADR 0026 states that cache counts are part of input_tokens — needs an addendum. And a question for core's board: whether Langfuse input should be the whole prompt on Anthropic.
+
+2026-12-15 00:50 2026-12-15 red test t/261_usage_input_includes_cache.t: model.usage must carry input_includes_cache (0 Anthropic, 1 OpenAI); subagent_tokens and Trace token_stats add cached_tokens + cache_write_tokens when it is defined and false (Anthropic 947/945 expected, gives 7/5); OpenAI and unknown-flag cases already pass as no-double-count guards. Target is additive within version 1 (ADR 0034). Fix next: raider-worker.
+
+2026-12-15 01:07 2026-12-15 fix (uncommitted): model.usage (Plugin::Events and web_fetch's) carries input_includes_cache (1/0) when the usage reports it, documented in bin/raider MACHINE OUTPUT (additive v1; the journal gains it too); Subagent subagent_tokens and Trace token_stats count the prompt through Langertha::Raider->_usage_prompt_tokens. t/261 red -> PASS; t/241, 242, 244, 47, 49, 50*, 93, 204, 210, 211, 216, 162 PASS. ADR 0026 addendum already written with k225.
+
+2026-12-15 01:47 Committed b981c76 + ADR 0026 64d5311; on local main.
