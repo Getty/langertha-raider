@@ -1,0 +1,25 @@
+---
+claimed_at: 2026-12-15T07:31:47Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T07:31:47Z
+created: 2026-12-15T01:49:05Z
+id: 239
+priority: high
+started: 2026-12-15T06:38:23Z
+status: done
+tags:
+- security
+- config
+- plugins
+- decision
+title: 'A project''s .raider.yml plugins: loads and constructs any installed class
+  with engine arguments'
+updated: 2026-12-15T07:31:47Z
+---
+
+From the k237 key audit (2026-12-15). plugins: in a project .raider.yml is not an app key, so it reaches the engine constructor; core's PluginHost loads '+Any::Class' via use_module and calls ->new (PluginHost.pm ~195-199) — foreign code chosen by a cloned project, and e.g. Plugin::Langfuse with its own url: gets the user's Langfuse keys (Plugin/Langfuse.pm ~90-116). ADR 0029 requires a one-time workspace approval for project MCP servers; k213 plans the same approval for project plugins. Decide: (a) never pass plugins: from a project layer until k213's approval exists (recommendation), (b) approval now, (c) trusted by design (record it).
+
+2026-12-15 06:27 Koordinator-Wahl nach Gettys k237-Linie (2026-12-15): option (a). What a project layer sets must not bring keys or foreign code to foreign hosts. Red test first, ADR addendum, Changes INCOMPATIBLE. Lands in 0.600 after k246.
+
+2026-12-15 06:42 Red test: t/59_engine_resolver_project_plugins.t (+ t/lib/Test/Raider/RecordingPlugin.pm); project plugins: in 5 shapes not passed/constructed, config explain lists it as ignored, home list applies when both set; guards (home, -o) green. Fix in progress.
