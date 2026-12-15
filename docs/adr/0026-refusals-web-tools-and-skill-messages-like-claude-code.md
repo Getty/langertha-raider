@@ -251,6 +251,6 @@ Anthropic wire (k219): there `input_tokens` leaves out cache reads and writes, a
 `Langertha::Usage` records `input_includes_cache` false. The numbers in `model.usage`, the
 ledger and `/stats` stay the wire values, passed through unchanged; the prompt size raider
 tracks for compaction adds the cache counts when `input_includes_cache` is false
-(`Langertha::Raider` `_usage_prompt_tokens`). `model.usage` does not carry
-`input_includes_cache` yet, so consumers that sum input themselves under-report with
-caching on (k224).
+(`Langertha::Raider` `_usage_prompt_tokens`). `model.usage` carries `input_includes_cache`
+when the provider's usage tells it (k224), and the subagent token count and the trace token
+stats count the whole prompt by the same rule.
