@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T01:45:53Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:46:02Z
+created: 2026-10-26T01:22:36Z
+id: 180
+priority: low
+started: 2026-12-14T23:59:59Z
+status: done
+tags:
+- pod
+- docs
+title: 'POD: unresolved internal link L</loop> in Application.pm, leere Abschnitte
+  in Monitor.pm'
+updated: 2026-12-15T01:46:02Z
+---
+
+Release-Audit 2026-10-26: podchecker auf dem gebauten Dist meldet 4 Fehler unresolved internal link loop in Application.pm (gebaut ~3875, 4051, 4260, 4283) und Warnungen zu leeren Abschnitten in Monitor.pm. pod-syntax-Autortest prueft keine Links.
+
+2026-12-15 00:21 Fixed in the Ticketabbau worktree (uncommitted): Application.pm gets an =attr loop entry (resolves the four L</loop>), max_retries/retry_base_delay/retry_max_delay each get their own body; Monitor.pm stacked attr headers split so no section is empty. podchecker on woven copies: before 4 ERRORs + 2 warnings (Application), 5 warnings (Monitor); after 'pod syntax OK', no warnings. Waits for review + commit.
+
+2026-12-15 01:45 Committed 6f4b775 and 4401016 (Context/Agents.pm POD); on local main 64d5311.
