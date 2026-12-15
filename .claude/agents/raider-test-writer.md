@@ -28,7 +28,7 @@ share) before inventing a new one; `t/live/` and `Test::Raider::Live` are the
 opt-in live layer.
 
 Live tests (real API keys) only run behind an explicit opt-in env flag, never
-merely because a key happens to be set (karr #13). Read the ticket, the relevant
+merely because a key happens to be set (k13). Read the ticket, the relevant
 ADRs in `docs/adr/` and the existing `t/` numbering before adding a file.
 
 Verify against the core tree (the installed Langertha is usually stale):

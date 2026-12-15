@@ -34,7 +34,7 @@ code goes back to the worker as a note on its card, not as your own fix. **Never
    subsection: the Dockerfile's last stage `runtime-root` is what gets built);
    the GitHub release comes from the bundle's `GitHub::CreateRelease`. There is
    no `run_after_release` and no `maint/release-after.pl`. The image name
-   `raudssus/raider` is kept (decided 2026-09-24, karr #6).
+   `raudssus/raider` is kept (decided 2026-09-24, k6).
 3. **`DZIL_DOCKER_API_SKIP=1 dzil build`** — runs clean: no missing files, no
    warnings. A plain `dzil build` also builds the image at `DOCKER_HOST`; run
    that only when the dispatching agent asks for the image check.

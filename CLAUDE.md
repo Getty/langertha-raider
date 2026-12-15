@@ -43,8 +43,9 @@ Every subagent is a team agent (`raider-*` or the shared `langertha-llm-advisor`
 the built-in `general-purpose`/`Explore`/`Plan`.
 
 The agents carry their skills via `skills:` (see `.claude/agents/`); the main
-agent delegates rather than loading them. Skills, the shared advisor
-(`.claude/agents/.local.langertha-llm-advisor.md`) and the house rules (bundle
+agent delegates rather than loading them. Two skills are this repo's own and tracked:
+`raider-core` and `raider-single-binary` (`.claude/skills/`). All other skills, the shared
+advisor (`.claude/agents/.local.langertha-llm-advisor.md`) and the house rules (bundle
 `getty-cpan-dist@getty` → `.claude/rules/.local.*.md`) are installed by skilletor from
 `.claude/skilletor.json` (sources getty, karr, langertha) — gitignored build artifacts;
 change them in their source repo and `skilletor sync`, never edit the installed copy.
