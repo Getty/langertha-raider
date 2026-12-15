@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-15T01:44:22Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:44:29Z
+created: 2026-12-12T21:13:44Z
+id: 236
+priority: high
+started: 2026-12-12T21:39:45Z
+status: done
+tags:
+- tests
+- live
+- acp
+- spend
+title: t/42 ACP-Live-Pfad auf TEST_LANGERTHA_LIVE=1 umstellen
+updated: 2026-12-15T01:44:29Z
+---
+
+Review-Befund aus k184: t/42_acp_live.t nutzt weiterhin den generischen Schalter TEST_LIVE und kann kostenpflichtige ACP-Live-Aufrufe außerhalb des Familien-Gates aktivieren. Auf den expliziten Schalter TEST_LANGERTHA_LIVE=1 umstellen; weitere Kosten-Gates nach den tatsächlich gepinnten Modellen setzen; keine .env-Änderung.
+
+2026-12-15 00:24 2026-12-15: no TEST_LIVE left in t/42, lib or t. New t/84_acp_live_gate.t runs t/42 as a child with a fake key and checks the live subtest skips and no hall starts for TEST_LIVE=1, TEST_LANGERTHA_LIVE=0, =yes, and =1 without key; red against HEAD:t/42 (4 of 8, the old code started a hall — fake key, provider rejects, no cost), green now. Follow-up in progress: gate on TEST_LANGERTHA_OPENAI_API_KEY like t/82 instead of a developer's everyday OPENAI_API_KEY (main agent's choice per the card's 'cost gates per pinned model').
+
+2026-12-15 00:40 2026-12-15: live subtest now needs TEST_LANGERTHA_LIVE=1 and TEST_LANGERTHA_OPENAI_API_KEY (family pattern of t/82); the forked hall child gets OPENAI_API_KEY from the test key only. t/84 strips every TEST_LANGERTHA_*, *_API_KEY and TEST_LIVE before each case; new case: TEST_LANGERTHA_LIVE=1 with only a fake OPENAI_API_KEY still skips, no hall. t/42 + t/84 PASS.
+
+2026-12-15 01:44 Committed 47f46a6; on local main 64d5311. Full offline suite PASS.
