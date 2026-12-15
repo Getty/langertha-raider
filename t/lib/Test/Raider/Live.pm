@@ -6,13 +6,14 @@ use warnings;
 use Carp qw( croak );
 use Exporter 'import';
 use File::Temp qw( tempdir );
+use Future;
 use JSON::MaybeXS;
 use Path::Tiny;
 use POSIX qw( WNOHANG );
 use Test2::V0;
 use Test::Raider::Env qw( clear_engine_env isolate_home );
 
-our @EXPORT_OK = qw( live_opt_in run_raider_task check_journal );
+our @EXPORT_OK = qw( live_opt_in run_provider_block_f run_raider_task check_journal );
 
 my $REPO = path(__FILE__)->absolute->parent(5);
 
@@ -32,6 +33,35 @@ sub live_opt_in {
   skip_all('live tasks cost real money: set RAIDER_LIVE_TASKS=1 to run them')
     unless $ENV{RAIDER_LIVE_TASKS};
   return;
+}
+
+=func run_provider_block_f
+
+    await run_provider_block_f(
+      name => 'Provider',
+      run => sub { $engine->simple_chat_f('hello') },
+      on_error => sub { my ( $name, $error ) = @_; fail($name.': '.$error) },
+    );
+
+Runs one provider block and returns a Future that always completes. If the
+block throws or its Future fails, C<on_error> receives the provider name and
+error; later provider blocks can therefore run.
+
+=cut
+
+sub run_provider_block_f {
+  my (%arg) = @_;
+  my $future = eval { $arg{run}->() };
+  if (my $error = $@) {
+    $arg{on_error}->( $arg{name}, $error );
+    return Future->done;
+  }
+
+  return $future->else(sub {
+    my ($error) = @_;
+    $arg{on_error}->( $arg{name}, $error );
+    return Future->done;
+  });
 }
 
 =func run_raider_task

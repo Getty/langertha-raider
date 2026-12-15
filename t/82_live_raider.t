@@ -9,6 +9,9 @@ use JSON::MaybeXS;
 use File::Temp qw( tempdir );
 use File::Spec;
 
+use lib 't/lib';
+use Test::Raider::Live qw( run_provider_block_f );
+
 BEGIN {
   plan skip_all => 'set TEST_LANGERTHA_LIVE=1 to run live tests (they spend real money)'
     unless ( $ENV{TEST_LANGERTHA_LIVE} // '' ) eq '1';
@@ -151,6 +154,20 @@ async sub test_raider {
   is($raider->metrics->{raids}, 0, "$name: reset clears metrics");
 }
 
+async sub test_provider {
+  my ($name, $run) = @_;
+  await run_provider_block_f(
+    name => $name,
+    run  => $run,
+    on_error => sub {
+      my ( $provider, $error ) = @_;
+      fail($provider.' request failed: '.$error);
+      diag($provider.' error: '.$error);
+    },
+  );
+  return;
+}
+
 async sub run_tests {
   await $mcp->initialize;
 
@@ -158,69 +175,63 @@ async sub run_tests {
   is(scalar @$tools, 2, 'MCP server has 2 tools');
 
   if ($ENV{TEST_LANGERTHA_ANTHROPIC_API_KEY}) {
-    require Langertha::Engine::Anthropic;
-    eval {
-      await test_raider('Anthropic', Langertha::Engine::Anthropic->new(
+    await test_provider('Anthropic', sub {
+      require Langertha::Engine::Anthropic;
+      return test_raider('Anthropic', Langertha::Engine::Anthropic->new(
         api_key => $ENV{TEST_LANGERTHA_ANTHROPIC_API_KEY},
         model => 'claude-sonnet-5', mcp_servers => [$mcp],
       ));
-    };
-    diag "Anthropic error: $@" if $@;
+    });
   }
 
   if ($ENV{TEST_LANGERTHA_OPENAI_API_KEY}) {
-    require Langertha::Engine::OpenAI;
-    eval {
-      await test_raider('OpenAI', Langertha::Engine::OpenAI->new(
+    await test_provider('OpenAI', sub {
+      require Langertha::Engine::OpenAI;
+      return test_raider('OpenAI', Langertha::Engine::OpenAI->new(
         api_key => $ENV{TEST_LANGERTHA_OPENAI_API_KEY},
         model => 'gpt-4o-mini', mcp_servers => [$mcp],
       ));
-    };
-    diag "OpenAI error: $@" if $@;
+    });
   }
 
   if ($ENV{TEST_LANGERTHA_DEEPSEEK_API_KEY}) {
-    require Langertha::Engine::DeepSeek;
-    eval {
-      await test_raider('DeepSeek', Langertha::Engine::DeepSeek->new(
+    await test_provider('DeepSeek', sub {
+      require Langertha::Engine::DeepSeek;
+      return test_raider('DeepSeek', Langertha::Engine::DeepSeek->new(
         api_key => $ENV{TEST_LANGERTHA_DEEPSEEK_API_KEY},
         model => 'deepseek-flash', mcp_servers => [$mcp],
       ));
-    };
-    diag "DeepSeek error: $@" if $@;
+    });
   }
 
   if ($ENV{TEST_LANGERTHA_MINIMAX_API_KEY}) {
-    require Langertha::Engine::MiniMax;
-    eval {
-      await test_raider('MiniMax', Langertha::Engine::MiniMax->new(
+    await test_provider('MiniMax', sub {
+      require Langertha::Engine::MiniMax;
+      return test_raider('MiniMax', Langertha::Engine::MiniMax->new(
         api_key => $ENV{TEST_LANGERTHA_MINIMAX_API_KEY},
         mcp_servers => [$mcp],
       ));
-    };
-    diag "MiniMax error: $@" if $@;
+    });
   }
 
   if ($ENV{TEST_LANGERTHA_TSYSTEMS_API_KEY}) {
-    require Langertha::Engine::TSystems;
-    eval {
-      await test_raider('TSystems', Langertha::Engine::TSystems->new(
+    await test_provider('TSystems', sub {
+      require Langertha::Engine::TSystems;
+      return test_raider('TSystems', Langertha::Engine::TSystems->new(
         api_key => $ENV{TEST_LANGERTHA_TSYSTEMS_API_KEY},
         model => 'gpt-oss-120b', mcp_servers => [$mcp],
       ));
-    };
-    diag "TSystems error: $@" if $@;
+    });
   }
 
   if ($ENV{TEST_LANGERTHA_SCALEWAY_API_KEY}) {
-    require Langertha::Engine::Scaleway;
-    eval {
-      await test_raider('Scaleway', Langertha::Engine::Scaleway->new(
+    await test_provider('Scaleway', sub {
+      require Langertha::Engine::Scaleway;
+      return test_raider('Scaleway', Langertha::Engine::Scaleway->new(
         api_key => $ENV{TEST_LANGERTHA_SCALEWAY_API_KEY},
-        model => 'llama-3.1-8b-instruct', mcp_servers => [$mcp],
+        mcp_servers => [$mcp],
       ));
-    };
-    diag "Scaleway error: $@" if $@;
+    });
   }
 }
 
