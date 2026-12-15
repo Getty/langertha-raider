@@ -5,10 +5,10 @@
 # Everything here compares against the checkout this script lives in, so run
 # the copy from the checkout the binary was built from, right after the
 # build: step 3 loads the packed modules with the perl that built them. Needs
-# perl (core modules only), unzip, git and bash -- present wherever the build
-# ran. Nothing reaches the network: the model is a fake OpenAI endpoint on
-# 127.0.0.1, the one skill source a file:// git repository, and no *_API_KEY
-# is visible to the binary.
+# perl (core modules only), unzip and bash -- present wherever the build ran.
+# Nothing reaches the network: the model is a fake OpenAI endpoint on
+# 127.0.0.1, the one skill source a git source already in the skilletor
+# cache, and no *_API_KEY is visible to the binary.
 set -euo pipefail
 BIN=$(realpath "${1:?usage: verify-binary.sh <raider-binary>}")
 [ -x "$BIN" ] || { echo "FAIL: not an executable: $BIN" >&2; exit 1; }
@@ -134,46 +134,19 @@ PLIB="$plib" BIN_LANGERTHA="$bin_langertha" RAIDER_SHARE="$root/share" perl -e '
     push @mods, join "::", split m{/}, $f;
   }
   $load->($_) for sort @mods;
-  # Skilletor (the briefing resolver over skilletor.json sources): every
-  # module of it the archive carries; step 7 runs it against a git source.
-  my @skilletor = ( "Skilletor" );
-  open $find, "-|", "find", "$ENV{PLIB}/Skilletor", "-name", "*.pm" or die $!;
-  while ( my $f = <$find> ) {
-    chomp $f;
-    $f =~ s{\A\Q$ENV{PLIB}\E/}{};
-    $f =~ s{\.pm\z}{};
-    push @skilletor, join "::", split m{/}, $f;
-  }
-  $load->($_) for sort @skilletor;
   # File::Temp: Path::Tiny requires it inside tempdir(), where the bash tool
   # (Langertha::Raider::BashTools) keeps the output file of each command.
   $load->($_) for qw(
     IO::Async::Loop IO::Async::SSL IO::Socket::SSL Net::SSLeay Mozilla::CA
     Net::Async::HTTP LWP::UserAgent LWP::Protocol::https
     Net::Async::MCP MCP::Server File::Temp
-    Langertha JSON::MaybeXS YAML::PP XS::Parse::Infix Syntax::Operator::Equ Data::MessagePack
+    Langertha JSON::MaybeXS YAML::PP XS::Parse::Infix Data::MessagePack
     File::ShareDir File::ShareDir::ProjectDistDir
-    Skilletor::Source::Git Skilletor::Source::Url Skilletor::Source::Local
-    HTTP::Tiny Compress::Raw::Zlib Unicode::Normalize
   );
+  # Syntax::Operator::Equ is packed only when the build host had it
+  # (build-binary.sh); when packed, its XS boot must find XS::Parse::Infix.
+  $load->("Syntax::Operator::Equ") if -f "$ENV{PLIB}/Syntax/Operator/Equ.pm";
   die join( "\n", "modules that do not load from the archive:", @fail )."\n" if @fail;
-  # What Skilletor loads by name or from data at runtime: HTTP::Tiny requires
-  # IO::Socket::SSL, Net::SSLeay and Mozilla::CA when a source is https://;
-  # a tarball goes through Compress::Raw::Zlib; a host name through
-  # Unicode::Normalize, whose tables (unicore) are data files.
-  my ( $ssl, $why ) = HTTP::Tiny->can_ssl;
-  die "HTTP::Tiny cannot do https from the archive: $why\n" unless $ssl;
-  my ( $z ) = Compress::Raw::Zlib::Deflate->new( -WindowBits => Compress::Raw::Zlib::WANT_GZIP(), -AppendOutput => 1 );
-  my ( $plain, $gz ) = ( "skilletor-gzip", "" );
-  $z->deflate( $plain, $gz );
-  $z->flush($gz);
-  die "Skilletor::Gzip: no round trip from the archive\n"
-    unless Skilletor::Gzip::gunzip_sync($gz) eq "skilletor-gzip";
-  die "Unicode::Normalize: NFC broken in the archive\n"
-    unless Unicode::Normalize::NFC("e\x{301}") eq "\x{e9}";
-  my $url = Skilletor::URL::parse_url("https://B\x{fc}cher.example/skills");
-  die "Skilletor::URL: no punycode host from the archive\n"
-    unless ref $url && ( $url->{hostname} // "" ) eq "xn--bcher-kva.example";
   my $v = Langertha::Raider->VERSION;
   my $core = Langertha->VERSION;
   die "--version reports Langertha $ENV{BIN_LANGERTHA}, the archive packs $core\n"
@@ -190,9 +163,8 @@ PLIB="$plib" BIN_LANGERTHA="$bin_langertha" RAIDER_SHARE="$root/share" perl -e '
   my ( undef, $spec ) = Langertha::Engine::OpenAI->openapi_file;
   die "Langertha::Engine::OpenAI spec is $spec, not inside the archive\n"
     unless -s $spec && index($spec, $ENV{PLIB}) == 0;
-  printf "modules (%d Langertha::*, %d Skilletor*, Langertha::Raider %s, Langertha %s, loop %s, JSON %s): OK\n",
-    scalar @mods, scalar @skilletor, $v, $core, $loop, $json;
-  print "skilletor runtime (HTTP::Tiny https, gunzip, NFC + punycode): OK\n";
+  printf "modules (%d Langertha::*, Langertha::Raider %s, Langertha %s, loop %s, JSON %s): OK\n",
+    scalar @mods, $v, $core, $loop, $json;
   print "share (Langertha-Raider = checkout share/, Langertha openai.yaml via the engine, Mozilla::CA): OK\n";
 ' || fail "packed module set"
 
@@ -416,9 +388,10 @@ echo "hall + acp (init, add-raider, install, start --daemon, status, ps, acp pin
 # 0026), glob/grep and the loadguard gate (ADR 0018), the task tools and
 # enter_plan_mode (ADR 0025), read before write and multi_edit (ADR 0023),
 # permission modes and plan mode (ADR 0021), hooks (ADR 0022),
-# agent files, the agent tool and the briefing preload, also from a
-# skilletor.json source over git (ADR 0020). Each check names the marker it
-# looks for: a VERIFY-* string placed in one file of the project.
+# agent files, the agent tool and the briefing preload, also from a git
+# source of skilletor.json read from the skilletor cache (ADR 0020). Each
+# check names the marker it looks for: a VERIFY-* string placed in one file
+# of the project.
 cc="$work/cc"
 cchome="$work/cchome"
 mkdir -p "$cc/.claude/skills/proj-skill" "$cc/.claude/agents" "$cc/sub" "$cc/hooks" \
@@ -439,19 +412,21 @@ printf '{"name":"vplug"}' > "$plug/.claude-plugin/plugin.json"
 printf '{"version":2,"plugins":{"vplug@vm":[{"scope":"user","installPath":"%s","version":"1.0"}]}}' \
   "$plug" > "$cchome/.claude/plugins/installed_plugins.json"
 printf '{"enabledPlugins":{"vplug@vm":true}}' > "$cchome/.claude/settings.json"
-# A skill only a skilletor.json source has: a git repository, cloned by
-# Skilletor (git on PATH) into the home's cache when the briefing needs it.
-command -v git >/dev/null || fail "git is not on PATH (the skilletor source of step 7 is a git repository)"
-src="$work/skillsrc"
-mkdir -p "$src/skills/brief-skill"
+# A skill only a skilletor.json source has: a git source raider never
+# fetches (Langertha::Raider::SkillResolver::Sources) but reads from the
+# checkout `skilletor sync` left in the home's cache -- named by the first 16
+# hex digits of the sha256 of the source's address. Laid out here as skilletor
+# leaves it (.git, skills/); the address is one no fetch could reach. Trusted
+# in skilletor's trust.json, as a source a project file brings in must be.
+src_addr="https://skills.verify.invalid/vsrc.git"
+src_hash=$(perl -MDigest::SHA=sha256_hex -e 'print substr sha256_hex($ARGV[0]), 0, 16' "$src_addr")
+src="$cchome/.claude/skilletor/cache/$src_hash"
+mkdir -p "$src/.git" "$src/skills/brief-skill"
 printf -- '---\nname: brief-skill\ndescription: From skilletor.\n---\nVERIFY-SKILLETOR-SKILL-BODY\n' \
   > "$src/skills/brief-skill/SKILL.md"
-git -C "$src" init -q
-git -C "$src" add -A
-git -C "$src" -c user.name=verify -c user.email=verify@localhost commit -qm skills
-printf '{"sources":{"vsrc":{"git":"file://%s"}},"install":{"skills":["brief-skill@vsrc"]}}' \
-  "$src" > "$cc/.claude/skilletor.json"
-printf '{"vsrc":{"kind":"git","address":"file://%s"}}' "$src" > "$cchome/.claude/skilletor/trust.json"
+printf '{"sources":{"vsrc":{"git":"%s"}},"install":{"skills":["brief-skill@vsrc"]}}' \
+  "$src_addr" > "$cc/.claude/skilletor.json"
+printf '{"vsrc":{"kind":"git","address":"%s"}}' "$src_addr" > "$cchome/.claude/skilletor/trust.json"
 printf -- '---\nname: briefed\ndescription: Verify agent.\nbriefing:\n  skills: [ proj-skill, brief-skill ]\n---\nVERIFY-AGENT-BODY\n' \
   > "$cc/.claude/agents/briefed.md"
 # Hooks: SessionStart and UserPromptSubmit add context, PreToolUse refuses a

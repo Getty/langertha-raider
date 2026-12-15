@@ -45,10 +45,7 @@ fi
 #   Mozilla::CA           the CA bundle IO::Socket::SSL falls back to when the
 #                         target's OpenSSL dir has no certificates.
 #   LWP::Protocol::https  the https handler of Langertha's synchronous LWP path.
-#   Skilletor             the briefing's skilletor.json resolver. Only a
-#                         *recommends*, and Langertha::Raider::SkillResolver::
-#                         Skilletor requires it by string, so pp never sees it.
-for m in IO::Async::SSL Mozilla::CA LWP::Protocol::https Skilletor; do
+for m in IO::Async::SSL Mozilla::CA LWP::Protocol::https; do
   perl "${perl_inc[@]}" -M"$m" -e1 2>/dev/null \
     || { echo "ERROR: $m is not installed; cpanm $m before building." >&2; exit 1; }
 done
@@ -59,9 +56,42 @@ done
 #                  (Epoll/EV when present, else Poll/Select).
 #   Mojo reactor   MCP::Server is Mojo-based; Mojo::IOLoop loads its reactor
 #                  (EV when present, else Poll) by string.
+#   Syntax::Operator::Equ  some JSON::Schema::Modern releases load it (so does
+#                  every engine class, through OpenAPI::Modern); 0.648 does
+#                  not. Packed exactly when installed. Only when the installed
+#                  JSON::Schema::Modern loads it and it is missing does the
+#                  build stop -- the check below. Its XS boot requires
+#                  XS::Parse::Infix by name, which the pp call always names.
+# What JSON::Schema::Modern loads is decided by loading it: the main module,
+# OpenAPI::Modern and every module below JSON::Schema::Modern:: (the set the
+# 'JSON::Schema::Modern::**' glob packs; its vocabularies load lazily, by
+# name). "missing" when a load dies on Syntax/Operator/Equ.pm; a load failing
+# for another reason is left to the build and verify-binary.sh.
+equ_need=$(perl "${perl_inc[@]}" -MFile::Find=find -MExtUtils::MakeMaker -e '
+  my ( $base ) = grep { -f "$_/JSON/Schema/Modern.pm" } @INC;
+  die "JSON::Schema::Modern is not installed\n" unless defined $base;
+  my $ver = MM->parse_version("$base/JSON/Schema/Modern.pm");
+  my @files = ( "JSON/Schema/Modern.pm", "OpenAPI/Modern.pm" );
+  find( sub {
+    push @files, substr( $File::Find::name, length($base) + 1 ) if /\.pm\z/;
+  }, "$base/JSON/Schema/Modern" ) if -d "$base/JSON/Schema/Modern";
+  my $state = "ok";
+  for my $f (@files) {
+    next if eval { require $f; 1 };
+    $state = "missing" if $@ =~ m{Syntax/Operator/Equ\.pm};
+  }
+  print "$state $ver $base";
+') || { echo "ERROR: cannot inspect JSON::Schema::Modern (see above)" >&2; exit 1; }
+if [ "${equ_need%% *}" = missing ]; then
+  read -r _ equ_jsm_ver equ_jsm_dir <<< "$equ_need"
+  echo "ERROR: JSON::Schema::Modern $equ_jsm_ver ($equ_jsm_dir) loads Syntax::Operator::Equ," \
+    "which is not installed; cpanm Syntax::Operator::Equ before building." >&2
+  exit 1
+fi
 optional=()
 for m in Cpanel::JSON::XS JSON::XS \
-         IO::Async::Loop::Epoll IO::Async::Loop::EV EV Mojo::Reactor::EV; do
+         IO::Async::Loop::Epoll IO::Async::Loop::EV EV Mojo::Reactor::EV \
+         Syntax::Operator::Equ; do
   perl "${perl_inc[@]}" -M"$m" -e1 >/dev/null 2>&1 && optional+=(-M "$m")
 done
 
@@ -130,10 +160,11 @@ mods+=(-M Langertha)
 # -I lib: the checkout's modules; raider itself is not installed in CI.
 # The dependencies below load what they need by name at runtime:
 #   XS::Parse::Sublike/Keyword  Future::AsyncAwait's XS boot requires them.
-#   XS::Parse::Infix      the XS boot of Syntax::Operator::Equ (JSON::Schema::Modern,
-#                         so every engine class) requires it by name. t/ keeps
-#                         this list complete for every XS::Parse::*/Syntax::*
-#                         the engine classes load.
+#   XS::Parse::Infix      the XS boot of Syntax::Operator::Equ requires it by
+#                         name (Equ itself is in the optional list above). It
+#                         ships with XS::Parse::Keyword, so it is always
+#                         installed. t/ keeps this list complete for every
+#                         XS::Parse::*/Syntax::* the engine classes load.
 #   attributes            Cpanel::JSON::XS's XS boot requires it; missing, the
 #                         boot dies half-way and the next JSON call segfaults.
 #                         pp reaches it only through incidental modules.
@@ -153,10 +184,9 @@ mods+=(-M Langertha)
 #   Type::Tiny & co.      Types::Standard loads its parametrised types
 #                         (Types::Standard::Tuple, ...) on first use, by name.
 #   YAML::PP::**          its schema and loader classes, by name.
-#   IO::Socket::SSL, Net::SSLeay, Mozilla::CA  also HTTP::Tiny's by name, for
-#                         an https:// source of Skilletor (the briefing's
-#                         skilletor.json resolver).
-#   Skilletor::**         the resolver, required by string (see the check above).
+#   IO::Socket::SSL, Net::SSLeay, Mozilla::CA  the TLS stack under IO::Async::SSL
+#                         and LWP::Protocol::https; IO::Socket::SSL requires
+#                         Mozilla::CA by name when the target has no CA path.
 # -X Term::ReadLine::Gnu: left out on purpose. It links libreadline, which a
 #   bare target need not have; the REPL falls back to IO::Prompt::Tiny.
 # -X the Brotli codecs and Net::LibIDN: optional extras that HTTP::Message and
@@ -173,7 +203,6 @@ PAR_VERBATIM=1 pp -o "$OUT" \
   -M Data::MessagePack \
   -M Module::Runtime -M Module::Pluggable::Object \
   -M Future::AsyncAwait -M XS::Parse::Sublike -M XS::Parse::Keyword -M XS::Parse::Infix \
-  -M Syntax::Operator::Equ \
   -M Moose -M 'Moose::**' -M 'Class::MOP::**' -M 'MooseX::NonMoose::**' \
   -M OpenAPI::Modern -M 'JSON::Schema::Modern::**' -M 'MooX::TypeTiny::**' \
   -M 'Type::Tiny::**' -M 'Types::Standard::**' -M 'Type::Coercion::**' -M 'Eval::TypeTiny::**' \
@@ -184,7 +213,6 @@ PAR_VERBATIM=1 pp -o "$OUT" \
   -M Net::Async::WebSearch \
   -M MCP::Server \
   -M Mojo::Reactor::Poll \
-  -M Skilletor -M 'Skilletor::**' \
   -M IO::Socket::SSL -M Net::SSLeay -M Mozilla::CA \
   -M LWP::UserAgent -M LWP::Protocol::http -M LWP::Protocol::https \
   -M Term::ReadLine \

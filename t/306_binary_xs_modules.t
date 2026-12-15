@@ -30,8 +30,21 @@ for my $e (sort @engines) {
 my @xs = sort map { ( my $m = $_ ) =~ s{/}{::}g; $m =~ s{\.pm\z}{}; $m }
   grep { m{\A(?:XS/Parse|Syntax)/} } keys %INC;
 
+# Modules the build packs only when installed: the words of the
+# `optional=()` loop that does `optional+=(-M "$m")`. A module there counts as
+# packed (the build adds it when present, and stops loudly when a module the
+# installed JSON::Schema::Modern needs is missing).
+my %optional;
+my ( $words, $body ) =
+  $build =~ m{^optional=\(\)\s*\nfor m in (.*?);\s*do\s*\n(.*?)^done}ms;
+if ( defined $body and $body =~ m{optional\+=\(-M "\$m"\)} ) {
+  %optional = map { $_ => 1 } grep { length } split /[\s\\]+/, $words;
+}
+ok scalar keys %optional, 'build-binary.sh has an -M-only-if-installed loop';
+
 for my $m (@xs) {
-  like $build, qr/-M \Q$m\E(?:\s|\\|$)/, "build-binary.sh packs $m";
+  ok $build =~ /-M \Q$m\E(?:\s|\\|$)/ || $optional{$m},
+    "build-binary.sh packs $m";
 }
 
 # Named in -M, so pp aborts the build when the module is not installed: each
