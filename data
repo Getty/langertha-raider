@@ -1,0 +1,30 @@
+---
+block_reason: 'Architecture (ADR 0038 Left open): wire format of kept tool rounds
+  on engine switch, round count, never-stubbed results, thinking blocks. Recommendation
+  in the note.'
+blocked: true
+claimed_at: 2026-12-15T00:51:54Z
+claimed_by: raider-ticketabbau
+class: standard
+created: 2026-12-09T23:48:01Z
+id: 210
+priority: high
+started: 2026-12-15T00:51:39Z
+status: in-progress
+tags:
+- engine
+- context
+- claude-parity
+- needs-adr
+title: Keep tool calls and results in the model context across turns and on resume,
+  with staged tool compression
+updated: 2026-12-15T00:51:54Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code. Today `_finish_raid_f` pushes only the user messages, injections and the final assistant text into `history`; tool calls, results and intermediate text go to `session_history` only and resume replays only `message` events — in turn N+1 the model no longer sees what it did in turn N. Wanted: the full exchange stays in context, like Claude Code. Human and model text is never shortened; only tool rounds shrink, in three stages without a model call: (1) the most recent tool rounds stay complete, (2) for older ones the call with its arguments stays and the result is replaced by a stub (size, "read again if needed"), (3) only when that is not enough does the model summarise. Stage 2 runs in batches at a threshold, not every turn, because rewriting old messages discards the prompt cache (k206). The journal always keeps everything. Depends on the model-derived budget card.
+
+ADR 0038 written (docs/adr/0038-tool-rounds-stay-in-context-and-shrink-in-stages.md), in the working tree, not committed. Left open, and the first slice must not ignore it: kept tool rounds are in the active engine's wire dialect — what happens on switch_engine or a resume with another model.
+
+2026-12-10 02:26 ADR 0038 committed in 1de9ecb
+
+2026-12-15 00:51 Triage 2026-12-15 (main agent's recommendation, not a maintainer decision): ADR 0038 decides the direction but its 'Left open' list is architecture the first slice must settle, above all the wire format of kept tool rounds on an engine switch/resume with another model. Recommendation for slice 1: keep the last 3 tool rounds complete (measured in rounds; tokens later via ADR 0037's budget), never stub skill bodies and the result the model was told to keep; on switch_engine or a resume with another engine collapse kept rounds to text (no neutral store yet — smallest safe step); drop thinking blocks at raid end except where the provider requires them inside the same turn; keep history and session_history as two records for now.
