@@ -1,0 +1,24 @@
+---
+claimed_at: 2026-12-15T01:45:23Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:45:31Z
+created: 2026-12-04T13:27:29Z
+id: 195
+priority: medium
+started: 2026-12-14T23:59:32Z
+status: done
+tags:
+- test
+- portability
+title: StubEngine alive counts a pid without /proc/PID/stat as gone
+updated: 2026-12-15T01:45:31Z
+---
+
+Test::Raider::StubEngine::alive treats a pid whose /proc/PID/stat cannot be read as gone. On DragonFly (procfs without stat) the "subprocess is gone" checks of t/52_cli_interrupt_tools and t/53_repl_interrupt_tools therefore pass vacuously; their skip_all tests -d /proc/$$, which is true there. Found while fixing the CPAN Testers reports of 0.504.
+
+Done: alive answers from kill 0 (or ps) where /proc/PID/stat does not exist, so the checks prove something on DragonFly too; the skip condition and the helper agree on what "has a usable /proc" means. A test shows that a live pid is reported alive when /proc/PID/stat is unreadable.
+
+2026-12-15 00:24 2026-12-15: StubEngine alive reads /proc/PID/stat through $Test::Raider::StubEngine::PROC_DIR (default /proc); unreadable -> kill 0, EPERM counts alive. New t/52_stub_engine_alive.t (PROC_DIR at an empty dir): live child and $$ alive, reaped pid gone, zombie gone where stat exists. Red against the old alive (patched only to honour PROC_DIR). Left as is: the skip_all 'needs /proc' in t/52/t/53 — kill 0 cannot tell a zombie, so on a stat-less procfs a not-yet-reaped child could read alive; keeping the skip is the safe side.
+
+2026-12-15 01:45 Committed 685af83; on local main 64d5311.
