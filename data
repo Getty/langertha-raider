@@ -1,0 +1,21 @@
+---
+claimed_at: 2026-12-15T07:31:40Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T07:31:40Z
+created: 2026-12-15T06:01:22Z
+id: 246
+priority: medium
+started: 2026-12-15T06:26:36Z
+status: done
+tags:
+- config
+- engines
+- core
+title: 'EngineResolver: url_moved_by_langertha delegates to core''s url_is_moved'
+updated: 2026-12-15T07:31:40Z
+---
+
+Follow-up of k218 and k237. Core k483 (langertha origin/main 1a98af9) adds $class->url_is_moved(\%engine_args): reads url and config_file, a constructor url never counts as moved, croaks on a refused or invalid config file; builtin_url works on the class; config-only engines via Langertha::Config->own_engine_class($base, $name). Switch Raider's own url_moved_by_langertha (EngineResolver.pm) to the core method, keep it as a thin wrapper. A croak goes in an eval and counts as moved (no env key). Tests from k218 (t/59_engine_resolver_moved_url.t) and k237 (t/59_engine_resolver_project_url.t) stay green. Needs the cpanfile Langertha floor to the core release that ships url_is_moved.
+
+2026-12-15 06:38 Done in tree: url_moved_by_langertha is a thin wrapper over core's url_is_moved (eval: croak = moved). Behaviour change: a url equal to builtin_url is no longer moved (core's rule), so the env key passes there. t/59_engine_resolver_moved_url.t +3 subtests (2 red before). 84 files using url_moved_by_langertha/clear_engine_env green. Raider has no config-only engines, so own_engine_class is not needed.
