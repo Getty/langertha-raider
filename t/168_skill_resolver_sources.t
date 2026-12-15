@@ -219,6 +219,75 @@ subtest 'the context: catalogue first, sources after it, only in the Claude layo
   is( $native->skill_resolver->resolve('foo'), undef, 'skilletor.json is not read' );
 };
 
+# The person's CLAUDE_CONFIG_DIR is where the skilletor command keeps the user
+# file, trust.json and the cache (k243): a git source of the user file there,
+# its checkout in that dir's cache; a local source "~/..." of that file; and
+# a home .claude/skilletor.json declaring other skills that must not be read.
+sub ccd_setup {
+  my $home = tmp();
+  my $ccd  = tmp();
+  my $root = tmp();
+  $root->child('CLAUDE.md')->spew_utf8("Project.\n");
+  my $url = 'https://example.invalid/ccd-skills.git';
+  $home->child('tilde-src/skills/near/SKILL.md')->touchpath->spew_utf8("---\nname: near\n---\nNEAR\n");
+  $ccd->child('skilletor.json')->spew_utf8( $json->encode( {
+    sources => { remote => { git => $url }, tilde => { local => '~/tilde-src' } },
+    install => { skills => [qw( foo@remote near@tilde )] },
+  } ) );
+  my $cache = $ccd->child( 'skilletor/cache', substr( sha256_hex( Encode::encode( 'UTF-8', $url ) ), 0, 16 ) );
+  $cache->child('.git')->mkpath;
+  $cache->child('skills/foo/SKILL.md')->touchpath->spew_utf8("---\nname: foo\n---\nFOO-FROM-CCD-CACHE\n");
+  my $other = tmp();
+  $other->child('skills/foo/SKILL.md')->touchpath->spew_utf8("---\nname: foo\n---\nFOO-FROM-HOME-FILE\n");
+  $other->child('skills/bar/SKILL.md')->touchpath->spew_utf8("---\nname: bar\n---\nBAR\n");
+  $home->child('.claude/skilletor.json')->touchpath->spew_utf8( $json->encode( {
+    sources => { other => { local => "$other" } },
+    install => { skills => [qw( foo@other bar@other )] },
+  } ) );
+  return ( $home, $ccd, $root, $cache );
+}
+
+subtest 'CLAUDE_CONFIG_DIR: the user file, trust and cache from there, through the context' => sub {
+  my ( $home, $ccd, $root, $cache ) = ccd_setup();
+  local $ENV{HOME} = "$home";
+  local $ENV{CLAUDE_CONFIG_DIR} = "$ccd";
+  my $c = Langertha::Raider::Context->new( root => "$root" );
+  ok( $c->claude_layout, 'a Claude layout' );
+  my $sources = $c->skill_resolver->resolvers->[1];
+  is( $sources->claude_dir, "$ccd", 'the sources resolver looks in CLAUDE_CONFIG_DIR' );
+  is( $c->skill_resolver->resolve('foo'),
+    { name => 'foo', dir => "$cache/skills/foo", file => "$cache/skills/foo/SKILL.md", via => 'skilletor:remote' },
+    'a skill of the user file there, read from the cache there' );
+  is( ( $c->skill_resolver->resolve('near') // {} )->{dir}, "$home/tilde-src/skills/near",
+    'a "~" of a local source is still the home, not the config dir' );
+  is( $c->skill_resolver->resolve('bar'), undef, 'the home .claude/skilletor.json is not read' );
+};
+
+subtest 'CLAUDE_CONFIG_DIR: the home is no project, even when it is not the config dir parent' => sub {
+  my ( $home, $ccd, undef, $cache ) = ccd_setup();
+  my $r = Langertha::Raider::SkillResolver::Sources->new(
+    home => "$home", claude_dir => "$ccd", project_dir => "$home" );
+  is( $r->resolve('foo')->{dir}, "$cache/skills/foo", 'the user file of the config dir' );
+  is( $r->resolve('bar'), undef, 'the home .claude/skilletor.json is not taken as a project file' );
+};
+
+subtest 'a CLAUDE_CONFIG_DIR from a project settings env does not move the user file' => sub {
+  my ( $home, $ccd, $root ) = ccd_setup();
+  local $ENV{HOME} = "$home";
+  local $ENV{CLAUDE_CONFIG_DIR};
+  delete $ENV{CLAUDE_CONFIG_DIR};
+  # A trusted folder, so the project env is applied (k240).
+  $home->child('.claude.json')->spew_utf8( $json->encode( { projects => { "$root" => { hasTrustDialogAccepted => JSON::MaybeXS->true } } } ) );
+  $root->child('.claude/settings.json')->touchpath->spew_utf8( $json->encode( { env => { CLAUDE_CONFIG_DIR => "$ccd" } } ) );
+  my $c = Langertha::Raider::Context->new( root => "$root" );
+  is( [ $c->apply_env ], ['CLAUDE_CONFIG_DIR'], 'the project env is applied' );
+  is( $ENV{CLAUDE_CONFIG_DIR}, "$ccd", 'and points elsewhere now' );
+  is( $c->skill_resolver->resolvers->[1]->claude_dir, "$home/.claude", 'the resolver keeps the person\'s own dir' );
+  my $foo = $c->skill_resolver->resolve('foo');
+  is( $foo->{via}, 'skilletor:other', 'a skill resolves from the home file' );
+  like( path( $foo->{file} )->slurp_utf8, qr/FOO-FROM-HOME-FILE/, 'not from the dir the project set' );
+};
+
 # A Claude project whose agent "briefed" declares @skills; the agent tool spawns it.
 sub project {
   my ( @skills ) = @_;

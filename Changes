@@ -63,6 +63,10 @@ Revision history for Langertha-Raider
       not installed is read by raider itself, from a `local` source or from
       the cache `skilletor sync` fills; raider fetches nothing, and a skill
       whose source has no cache is reported as unknown, with the reason.
+      The resolver finds skilletor.json, trust.json and skilletor's cache in
+      your own CLAUDE_CONFIG_DIR when it is set, as the skilletor command
+      does; a CLAUDE_CONFIG_DIR from a project's settings env does not
+      count, and "~" in a local source stays the home.
 
     - cpanfile: perl 5.36 is the declared minimum. JSON::MaybeXS is required
       from 1.004000, the first release with JSON::MaybeXS->true and ->false,

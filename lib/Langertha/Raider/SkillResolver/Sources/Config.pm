@@ -59,6 +59,11 @@ missing file is an empty one. Nothing is written.
 
 The user's Claude Code directory, where the user file lies. Required.
 
+=attr home
+
+The user's home directory, or C<undef>: then the directory L</claude_dir>
+lies in stands for it.
+
 =attr project_dir
 
 The project directory (where F<.claude/> lies), or C<undef> for the user
@@ -70,6 +75,11 @@ has claude_dir => (
   is       => 'ro',
   isa      => 'Str',
   required => 1,
+);
+
+has home => (
+  is  => 'ro',
+  isa => 'Maybe[Str]',
 );
 
 has project_dir => (
@@ -95,7 +105,8 @@ sub files {
 =method has_project
 
 True when there is a project scope: a L</project_dir> that is not the
-directory L</claude_dir> lies in.
+home directory (L</home>, else the directory L</claude_dir> lies in), as
+the skilletor command decides it.
 
 =cut
 
@@ -103,7 +114,7 @@ sub has_project {
   my ( $self ) = @_;
   my $p = $self->project_dir;
   return 0 unless defined $p && length $p;
-  my $home = path( $self->claude_dir )->parent;
+  my $home = defined $self->home && length $self->home ? path( $self->home ) : path( $self->claude_dir )->parent;
   my ( $a, $b ) = map { my $r = eval { $_->realpath }; defined $r ? "$r" : $_->absolute->stringify } path($p), $home;
   return $a eq $b ? 0 : 1;
 }

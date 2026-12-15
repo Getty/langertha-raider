@@ -197,8 +197,13 @@ with the briefing plugin and under raider.
     in needs skilletor's trust entry (`~/.claude/skilletor/trust.json`).
   - **Claude layout only.** `skilletor.json` is Claude Code configuration and lives in
     `.claude/`; a native or raider project (and `--bare`) reads no `.claude/` at all
-    (ADR 0019), so its chain is the catalogue alone. The skill sources are found under
-    `$HOME/.claude` — `$CLAUDE_CONFIG_DIR` is not consulted for them.
+    (ADR 0019), so its chain is the catalogue alone. The user `skilletor.json`,
+    skilletor's `trust.json` and its cache are found in the context's Claude Code
+    directory: the person's `$CLAUDE_CONFIG_DIR` when set, else `$HOME/.claude` — as the
+    skilletor command finds them. A `CLAUDE_CONFIG_DIR` from a project's settings `env`
+    does not count (the directory is fixed before that `env` is applied). A leading `~` of
+    a `local` source stays the home directory, as skilletor expands it, and the home
+    directory itself is never a project scope.
   - **Never fatal.** A templated skill (`.njk`, which raider does not render), a
     broken `skilletor.json`, a source that is not in the cache or is not trusted yet: the
     name does not resolve, and the resolver gives the reason (`why_unresolved`).
@@ -208,6 +213,12 @@ with the briefing plugin and under raider.
     implementer's choice, not a maintainer decision: the cache and its sync lock now belong
     to the skilletor command, and writing into them from a frozen copy of the library could
     break a running `skilletor sync`. This replaces the earlier "fetch once" rule.
+  - **Update (2026-12-15, k243):** The earlier rule ("found under `$HOME/.claude` —
+    `$CLAUDE_CONFIG_DIR` is not consulted") rested on "as the skilletor CLI does". The
+    skilletor command does honour `CLAUDE_CONFIG_DIR` (its config dir is the injected one,
+    else `$CLAUDE_CONFIG_DIR`, else `<home>/.claude`), so following the rule's own reason
+    means looking in `CLAUDE_CONFIG_DIR`. That reading is the implementer's, not a
+    maintainer decision.
 - **Unknown skill: no spawn.** If any declared skill does not resolve, the `agent` call is
   an error result `briefing: agent 'NAME' references unknown skill(s): a, b` and no
   subagent starts — never a partial briefing (briefing's hard-fail policy): no child

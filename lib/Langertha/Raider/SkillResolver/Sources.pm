@@ -16,6 +16,7 @@ use Langertha::Raider::SkillResolver::Sources::Tree;
     # Internal to Langertha-Raider -- no API promise.
     my $r = Langertha::Raider::SkillResolver::Sources->new(
       home        => $context->home,
+      claude_dir  => $context->claude_home,   # optional: default <home>/.claude
       project_dir => $context->layout->project_dir->stringify,
     );
     my $skill = $r->resolve('perl-moo');
@@ -68,12 +69,15 @@ L</why_unresolved> says why, prefixed C<skilletor:>.
 
 =back
 
-The files are found under C<home>/F<.claude> -- C<$CLAUDE_CONFIG_DIR> is
-not consulted.
+The user file, skilletor's state and its cache are found in L</claude_dir>
+-- the person's C<$CLAUDE_CONFIG_DIR> when the context has one, as the
+skilletor command takes it, else C<home>/F<.claude>.
 
 =attr home
 
-The user's home directory. Required.
+The user's home directory. Required. A leading C<~> of a C<local> source
+is this directory, also when L</claude_dir> lies elsewhere, as the
+skilletor command expands it.
 
 =attr project_dir
 
@@ -95,14 +99,15 @@ has project_dir => (
 
 =attr claude_dir
 
-C<home>/F<.claude>: the user file, skilletor's state and cache.
+The Claude Code directory: the user file, skilletor's state and cache.
+L<Langertha::Raider::Context> passes its C<claude_home> (the person's
+C<$CLAUDE_CONFIG_DIR>, else F<~/.claude>); default C<home>/F<.claude>.
 
 =cut
 
 has claude_dir => (
   is         => 'ro',
   isa        => 'Str',
-  init_arg   => undef,
   lazy_build => 1,
 );
 
@@ -160,6 +165,7 @@ has config => (
 sub _build_config {
   my ( $self ) = @_;
   return $self->config_class->new(
+    home        => $self->home,
     claude_dir  => $self->claude_dir,
     project_dir => $self->project_dir,
   );

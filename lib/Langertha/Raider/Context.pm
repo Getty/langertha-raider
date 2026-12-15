@@ -177,7 +177,9 @@ The user's home directory, by default L<Langertha::Raider::Home/home_dir>.
 
 The Claude Code directory, by default
 L<Langertha::Raider::Home/claude_home> of L</home>. Every part gets this
-one, so they agree.
+one, so they agree. L</apply_env> builds it before it sets anything (the
+settings are read from it), so a C<CLAUDE_CONFIG_DIR> in the settings
+C<env> does not move it.
 
 =cut
 
@@ -486,7 +488,8 @@ E<sect>6): the chain of L</skill_resolvers>.
 The resolvers of L</skill_resolver>, first asked first: the skill
 catalogue (L<Langertha::Raider::SkillResolver::Catalog> over
 L</skill_catalog>, skills that are not model-invocable included), then,
-only in the Claude layout, the skills the F<skilletor.json> files declare,
+only in the Claude layout, the skills the F<skilletor.json> files declare
+(the user file, skilletor's trust and cache in L</claude_home>),
 read from their sources without installing
 (L<Langertha::Raider::SkillResolver::Sources>; a C<local> directory, or
 the checkout the skilletor command keeps in its cache -- nothing is
@@ -513,6 +516,7 @@ sub skill_resolvers {
     $self->catalog_resolver_class->new( catalog => $self->skill_catalog ),
     ( $self->claude_layout && defined $self->home ? $self->sources_resolver_class->new(
       home        => $self->home,
+      ( defined $self->claude_home ? ( claude_dir => $self->claude_home ) : () ),
       project_dir => $self->layout->project_dir->stringify,
     ) : () ),
   );
