@@ -732,6 +732,23 @@ sub apply_env {
   return @{ $self->applied_env };
 }
 
+=method original_env
+
+    my $dir = $context->original_env('CLAUDE_CONFIG_DIR');
+
+The value of an environment variable as the person set it: what it held
+before L</apply_env> replaced it with the settings' C<env>, else its
+current value; C<undef> when it was not set. For the variables a project's
+settings must not decide (k242).
+
+=cut
+
+sub original_env {
+  my ( $self, $key ) = @_;
+  return $self->_env_before->{$key} if exists $self->_env_before->{$key};
+  return $ENV{$key};
+}
+
 =method reload
 
     $context->reload;

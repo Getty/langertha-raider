@@ -548,6 +548,27 @@ sub detect_rule_label {
   return ( $from_project ? $self->label : $self->home_label ).' detect:';
 }
 
+=method project_sets
+
+    $config->project_sets($engine_name, 'url');   # 1
+
+True when the project file sets C<$key> for C<$engine_name> (any of its
+layers), so its effective value is the project's, not the home file's.
+False when the file in use is the home file itself (raider runs in the
+home directory) and when only the home file sets the key. The project file
+comes with the repository, so a value of its own is not the person's
+(EngineResolver keeps the person's keys away from a url it sets, k237).
+
+=cut
+
+sub project_sets {
+  my ( $self, $engine, $key ) = @_;
+  return 0 if $self->_is_home_file;
+  my $resolved = $self->_resolve($engine);
+  my $project  = $self->uses_home ? $resolved->{project} : $resolved;
+  return exists $project->{value}{$key} ? 1 : 0;
+}
+
 =method engine
 
 The engine name from C<engine:> (top level or C<default:>), or undef.

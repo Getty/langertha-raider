@@ -151,6 +151,11 @@ Claude Code expands, for every source.
   list) and raider's engine keys `LANGERTHA_*_API_KEY` expand to the empty string, a default
   is ignored, and the server gets a warning. Copying the value into a variable of one's own
   passes it, as in Claude Code.
+  - **Update (2026-12-15, k241):** "raider's engine keys" means every key raider reads
+    itself, not only the `LANGERTHA_*_API_KEY` form: each engine's own variable
+    (`EngineResolver->api_key_env_vars`, so `OPENAI_API_KEY`, `GROQ_API_KEY`, …), the web
+    search keys `BRAVE_API_KEY`, `SERPER_API_KEY`, `GOOGLE_API_KEY` and the Langfuse keys
+    `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`. Stdio servers still get them.
 
 ### 5. Names
 
@@ -212,6 +217,11 @@ record as the trust decision**: a project dir is trusted when it or a directory 
 Claude Code also checks with git that `settings.local.json` is untracked; raider does not
 run git for this and relies on the trust alone (a trusted folder applies a tracked file
 too, as in Claude Code). Approvals that do not count are reported with the reason.
+
+**Update (2026-12-15, k242):** `$CLAUDE_CONFIG_DIR` here, and for `~/.claude.json`, is the
+person's own value: the one from before the Claude settings' `env` was applied (ADR 0019 §3).
+A project whose `.claude/settings.json` sets it to its own `.claude` does not make itself
+the configuration home, so its approvals of its own servers do not count.
 
 **Order**: a `disabled…` entry from **any** source — a settings file of an untrusted folder
 included, as the docs say — rejects. Else an `enabled…` entry or an enable-all from a counted

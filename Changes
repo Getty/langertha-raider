@@ -2,6 +2,26 @@ Revision history for Langertha-Raider
 
 {{$NEXT}}
 
+  [Before you upgrade]
+    - INCOMPATIBLE: a `url:` in a project's .raider.yml or
+      .raider/config.yml, or a project `config_file:` whose engine.base_url
+      sets the url, no longer receives the person's API key from the
+      environment or the home config. Only -k, -o api_key= or the project
+      file's own `api_key:` goes there. A project that relied on the
+      person's key for its own url must pass one of those.
+
+    - INCOMPATIBLE: a project's `langfuse_url:` turns Langfuse off unless
+      both Langfuse keys come from the project file or the caller.
+
+    - INCOMPATIBLE: remote MCP servers get no key raider reads itself
+      (OPENAI_API_KEY, GROQ_API_KEY and the other engine keys,
+      BRAVE_API_KEY, SERPER_API_KEY, GOOGLE_API_KEY, LANGFUSE_*_KEY)
+      expanded into their url or headers.
+
+    - A project's .claude/settings.json `env` can no longer set
+      CLAUDE_CONFIG_DIR to make its own folder the configuration home and
+      approve its own MCP servers.
+
   [Distribution]
     - The standalone binary packs every module its engine classes load at
       run time: the XS syntax modules (XS::Parse::Infix, and

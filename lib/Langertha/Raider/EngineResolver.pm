@@ -310,6 +310,15 @@ constructor's C<api_key>, C<-k>, C<-o api_key=>, C<api_key:> in
 F<.raider.yml>) is the caller's choice and is passed to whatever url the
 engine has.
 
+A url the project chose (L</project_chose_url>: C<url:> of the project's
+F<.raider.yml> or F<.raider/config.yml>, or the C<engine.base_url> of a
+C<config_file:> it names) gets only a key the caller or the project itself
+gave: C<-k>, C<-o api_key=>, or C<api_key:> of the project file. A key from
+the environment or from C<api_key:> of the home file never goes there:
+L</engine_args> then pass C<api_key> as C<undef>, so the engine class reads
+none from the environment either (k237). C<url:> of the home file and
+C<-o url=> are the person's own.
+
 =cut
 
 has api_key => (
@@ -388,6 +397,48 @@ sub url_moved_by_langertha {
     1;
   } or return 1;
   return defined $base_url ? 1 : 0;
+}
+
+=method project_chose_url
+
+    my $untrusted = $resolver->project_chose_url(\%engine_args, \%own);
+
+True when the url the engine talks to was chosen by the project
+(L<Langertha::Raider::Config/project_sets>), not by the person: the C<url>
+in C<%engine_args> is the project file's, or there is none and Langertha
+takes it from C<engine.base_url> of the C<config_file> the project file
+names (the environment's C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_URL> is the
+person's and wins over the file). C<%own> holds the keys the caller set
+(C<-o>, the arguments of L</engine_args>), which are never the project's.
+False with L</provider>. Such a url gets no key from the environment or the
+home file (k237, see L</api_key>).
+
+=cut
+
+sub project_chose_url {
+  my ( $self, $args, $own ) = @_;
+  return 0 if $self->has_provider;
+  return $self->_from_project( url => $own ) if exists $args->{url};
+  return 0 unless $self->_from_project( config_file => $own );
+  my $env = $ENV{ $self->langertha_config_class->env_var( $self->engine_class, 'URL' ) };
+  return 0 if defined $env && length $env;
+  return $self->url_moved_by_langertha($args);
+}
+
+# The engine option $key is the project file's: the caller did not set it
+# (-o, the arguments of engine_args) and the project file does.
+sub _from_project {
+  my ( $self, $key, $own ) = @_;
+  return 0 if $own && exists $own->{$key};
+  return $self->config->project_sets( $self->engine_name, $key );
+}
+
+# The key may go to a url the project chose: it was given to the
+# constructor (-k), by -o api_key=, or by the project file itself.
+sub _api_key_for_project_url {
+  my ($self) = @_;
+  return 1 if $self->_api_key_given || defined $self->engine_options->{api_key};
+  return $self->_from_project('api_key');
 }
 
 =method effort_levels
@@ -677,6 +728,13 @@ last: L</model> and L</api_key> already resolve flag over C<-o> over
 F<.raider.yml>, so an explicit C<-m> / C<-k> is never overwritten. A key
 L</api_key> took from the environment is left out when
 L</url_moved_by_langertha>: the engine class then reads its key itself.
+For a url the project chose (L</project_chose_url>) C<api_key> is
+C<undef> unless the key is the caller's or the project's own (see
+L</api_key>). A C<langfuse_url> of the project file (not set by C<-o> or
+C<%extra>) gets C<langfuse_enabled> C<0> -- Langertha would fill the
+person's C<LANGFUSE_PUBLIC_KEY> and C<LANGFUSE_SECRET_KEY> from the
+environment and send them and the prompts there -- unless both keys are
+set by the project file itself or by the caller.
 C<reasoning_effort> is L</reasoning_effort> -- or the one in C<%extra>,
 where an empty or undefined value means none -- and never the unchecked
 C<reasoning_effort> / C<effort> of the options. C<prompt_cache> is C<1>
@@ -691,10 +749,10 @@ sub engine_args {
   my $effort = exists $extra{reasoning_effort}
     ? $self->checked_effort( delete $extra{reasoning_effort}, 'reasoning_effort' )
     : $self->reasoning_effort;
+  my %own = ( %{$self->cli_engine_options}, %extra );
   my %args = (
     %{$self->engine_yml_options},
-    %{$self->cli_engine_options},
-    %extra,
+    %own,
   );
   delete @args{qw( model api_key reasoning_effort effort prompt_cache prompt_cache_ttl )};
   $args{reasoning_effort} = $effort if length $effort;
@@ -705,6 +763,17 @@ sub engine_args {
   $args{api_key} = $self->api_key
     if length $self->api_key
     && !( $self->_api_key_from_env && $self->url_moved_by_langertha( \%args ) );
+  # A url the project chose gets no key of the person's, and api_key is
+  # passed as undef so the engine class reads none from the environment.
+  $args{api_key} = $self->_api_key_for_project_url && length $self->api_key ? $self->api_key : undef
+    if $self->project_chose_url( \%args, \%own );
+  # A langfuse_url the project chose: core fills the person's Langfuse keys
+  # from the environment, so Langfuse stays off unless both keys are the
+  # project's own or the caller's.
+  $args{langfuse_enabled} = 0
+    if exists $args{langfuse_url} && $self->_from_project( langfuse_url => \%own )
+    && grep { !( defined $args{$_} && length $args{$_} && ( exists $own{$_} || $self->_from_project( $_ => \%own ) ) ) }
+      qw( langfuse_public_key langfuse_secret_key );
   $args{model}   = $self->model   if $self->has_model;
   if ($self->has_provider) {
     my $address = $self->provider->{connect_address};

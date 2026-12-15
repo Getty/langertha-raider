@@ -7,6 +7,7 @@ use Carp qw( croak );
 use JSON::MaybeXS qw( is_bool );
 use Path::Tiny;
 use Scalar::Util qw( looks_like_number );
+use Langertha::Raider::EngineResolver;
 use Langertha::Raider::Home;
 
 with 'Langertha::Raider::Role::HomeDir';
@@ -162,9 +163,17 @@ The user's home directory, by default L<Langertha::Raider::Home/home_dir>.
 Claude Code's directory, by default L<Langertha::Raider::Home/claude_home>
 of L</home>.
 
+=attr claude_config_dir
+
+The person's C<$CLAUDE_CONFIG_DIR>, or C<undef>: by default C<%ENV>'s;
+L</from_context> passes the value from before the Claude settings' C<env>
+was applied (L<Langertha::Raider::Context/original_env>), so a project's
+settings cannot name its own directory the person's configuration home
+(k242).
+
 =attr claude_config_file
 
-Claude Code's global config: F<.claude.json> in C<$CLAUDE_CONFIG_DIR> when
+Claude Code's global config: F<.claude.json> in L</claude_config_dir> when
 that is set and not empty, else F<~/.claude.json>. C<undef> without either.
 
 =cut
@@ -187,6 +196,14 @@ sub _build_claude_home {
   return defined $dir ? $dir->stringify : undef;
 }
 
+has claude_config_dir => (
+  is         => 'ro',
+  isa        => 'Maybe[Str]',
+  lazy_build => 1,
+);
+
+sub _build_claude_config_dir { $ENV{CLAUDE_CONFIG_DIR} }
+
 has claude_config_file => (
   is         => 'ro',
   isa        => 'Maybe[Str]',
@@ -195,7 +212,7 @@ has claude_config_file => (
 
 sub _build_claude_config_file {
   my ( $self ) = @_;
-  my $dir = $ENV{CLAUDE_CONFIG_DIR};
+  my $dir = $self->claude_config_dir;
   return path($dir)->absolute->child('.claude.json')->stringify if defined $dir && length $dir;
   return unless defined $self->home;
   return path($self->home)->absolute->child('.claude.json')->stringify;
@@ -255,7 +272,8 @@ has bypass_approval => (
     my $mcp = Langertha::Raider::MCP::Config->from_context( $context, config => $config );
 
 A model for a L<Langertha::Raider::Context>: its root, home, Claude home,
-layout (the project directory in the Claude layout), settings and plugins;
+the person's C<$CLAUDE_CONFIG_DIR> (L</claude_config_dir>), layout (the
+project directory in the Claude layout), settings and plugins;
 L</bare> for mode C<bare>. C<%more> goes to C<new> (L</config>, L</env>).
 
 =cut
@@ -264,14 +282,15 @@ sub from_context {
   my ( $class, $context, %more ) = @_;
   my $claude = $context->claude_layout ? 1 : 0;
   return $class->new(
-    root          => $context->root,
-    project_dir   => $claude ? $context->layout->project_dir->stringify : $context->root,
-    claude_layout => $claude,
-    bare          => $context->bare ? 1 : 0,
-    home          => $context->home,
-    claude_home   => $context->claude_home,
-    settings      => $context->settings,
-    plugins       => $context->plugins,
+    root              => $context->root,
+    project_dir       => $claude ? $context->layout->project_dir->stringify : $context->root,
+    claude_layout     => $claude,
+    bare              => $context->bare ? 1 : 0,
+    home              => $context->home,
+    claude_home       => $context->claude_home,
+    claude_config_dir => $context->original_env('CLAUDE_CONFIG_DIR'),
+    settings          => $context->settings,
+    plugins           => $context->plugins,
     %more,
   );
 }
@@ -311,14 +330,42 @@ sub tool_name {
 
 True for the variables that are never expanded into the C<url> or
 C<headers> of a remote server: Claude Code's C<ANTHROPIC_API_KEY>,
-C<ANTHROPIC_AUTH_TOKEN>, C<AWS_BEARER_TOKEN_BEDROCK>, and raider's engine
-keys C<LANGERTHA_*_API_KEY>.
+C<ANTHROPIC_AUTH_TOKEN>, C<AWS_BEARER_TOKEN_BEDROCK>, Langertha's engine
+keys C<LANGERTHA_*_API_KEY>, and the other keys raider reads itself
+(L</credential_variables>).
+
+=method credential_variables
+
+    my @names = $mcp->credential_variables;   # ('ANTHROPIC_API_KEY', 'OPENAI_API_KEY', ...)
+
+The keys raider reads itself, by name: the engines' own variables
+(L<Langertha::Raider::EngineResolver/api_key_env_vars>, from
+L</engine_resolver_class>), the web search keys C<BRAVE_API_KEY>,
+C<SERPER_API_KEY> and C<GOOGLE_API_KEY>, and the Langfuse keys
+C<LANGFUSE_PUBLIC_KEY> and C<LANGFUSE_SECRET_KEY>. (Claude Code's names and
+C<LANGERTHA_*_API_KEY> are matched by L</is_credential_variable> itself.)
+
+=method engine_resolver_class
+
+The class that names the engines' key variables:
+L<Langertha::Raider::EngineResolver>.
 
 =cut
 
+sub engine_resolver_class { 'Langertha::Raider::EngineResolver' }
+
+sub credential_variables {
+  my ( $self ) = @_;
+  return (
+    $self->engine_resolver_class->api_key_env_vars,
+    qw( BRAVE_API_KEY SERPER_API_KEY GOOGLE_API_KEY LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY ),
+  );
+}
+
 sub is_credential_variable {
   my ( $self, $name ) = @_;
-  return $name =~ /\A(?:ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|AWS_BEARER_TOKEN_BEDROCK|LANGERTHA_\w+_API_KEY)\z/ ? 1 : 0;
+  return 1 if $name =~ /\A(?:ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|AWS_BEARER_TOKEN_BEDROCK|LANGERTHA_\w+_API_KEY)\z/;
+  return ( grep { $_ eq $name } $self->credential_variables ) ? 1 : 0;
 }
 
 #### Claude Code's global config
@@ -467,13 +514,13 @@ sub _build_trust {
 }
 
 # The project dir is the person's configuration home: the home directory,
-# or the directory whose .claude is $CLAUDE_CONFIG_DIR.
+# or the directory whose .claude is the person's $CLAUDE_CONFIG_DIR.
 sub _is_config_home {
   my ( $self ) = @_;
   my $real = $self->_project_real;
   my @homes;
   push @homes, $self->home if defined $self->home;
-  my $ccd = $ENV{CLAUDE_CONFIG_DIR};
+  my $ccd = $self->claude_config_dir;
   push @homes, path($ccd)->absolute->parent->stringify if defined $ccd && length $ccd;
   for my $h (@homes) {
     my $p = path($h)->absolute;
