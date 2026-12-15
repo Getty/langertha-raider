@@ -112,6 +112,21 @@ subtest 'results reach the model in call order, whichever call ends first' => su
   like( [ map { $_->{content} } @tool_msgs ], [ qr/SLOW ONE/, qr/ALPHA/ ], 'and so the model reads them' );
 };
 
+subtest 'the group\'s first call is the slow one: its result comes last, the model still reads call order' => sub {
+  my $root = project();
+  my ( $app, $events ) = app_for( $root, script => [
+    { tool_calls => [ [ read_file => { path => 'SLOW.txt' } ], [ read_file => { path => 'a.txt' } ],
+      [ write_file => { path => 'a.txt', content => "OMEGA\n" } ] ] },
+    { text => 'done' },
+  ] );
+  is( '' . $app->run('go'), 'done', 'the run answers' );
+  my $flow = flow($events);
+  is( [ @$flow[ 0, 1 ] ], [ 'call c1', 'call c2' ], 'both reads began together' );
+  is( [ @$flow[ 2, 3 ] ], [ 'result c2', 'result c1' ], 'c2 ended first, c1 is the slow read' );
+  is( [ @$flow[ 4, 5 ] ], [ 'call c3', 'result c3' ], 'the write follows the whole group' );
+  like( texts($app), [ qr/SLOW ONE/, qr/ALPHA/, qr/./ ], 'the results are in call order' );
+};
+
 subtest 'a call the rules deny and one with bad arguments get each their own result; the others run' => sub {
   my $root = project( settings => { permissions => { deny => ['Read(./secret.txt)'] } } );
   my ( $app, $events ) = app_for( $root, script => [
@@ -143,8 +158,14 @@ subtest 'a tool that is not read-only splits the group; a write never runs besid
     { text => 'done' },
   ] );
   is( '' . $app->run('go'), 'done', 'the run answers' );
-  is( flow($events), [ 'call c1', 'call c2', 'result c1', 'result c2', 'call c3', 'result c3', 'call c4', 'result c4',
-    'call c5', 'result c5' ], 'the two reads together, then the write alone, then the read after it, then the last write' );
+  # ADR 0027 section 9: call order is promised for what the model reads, not for the tool.result
+  # events, which come in completion order. So the group's two results are compared as a set;
+  # outside the group the order is exact.
+  my $flow = flow($events);
+  is( [ @$flow[ 0, 1 ] ], [ 'call c1', 'call c2' ], 'the two reads began together' );
+  is( [ sort @$flow[ 2, 3 ] ], [ 'result c1', 'result c2' ], 'and both ended before the write began' );
+  is( [ @$flow[ 4 .. $#$flow ] ], [ 'call c3', 'result c3', 'call c4', 'result c4', 'call c5', 'result c5' ],
+    'then the write alone, then the read after it, then the last write' );
   my $results = $app->mock_engine->results;
   my $texts   = texts($app);
   like( $texts->[0], qr/ALPHA/, 'the read before the write sees the old text' );
