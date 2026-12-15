@@ -1,0 +1,73 @@
+{"action":"move","agent":"Torsten Raudssus","detail":"done","task_id":188,"ts":"2026-12-15T00:03:35Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":189,"ts":"2026-12-15T00:03:43Z"}
+{"action":"move","agent":"Torsten Raudssus","detail":"done","task_id":189,"ts":"2026-12-15T00:03:51Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":191,"ts":"2026-12-15T00:03:59Z"}
+{"action":"move","agent":"Torsten Raudssus","detail":"done","task_id":191,"ts":"2026-12-15T00:04:06Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":193,"ts":"2026-12-15T00:04:15Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":193,"ts":"2026-12-15T00:04:22Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":180,"ts":"2026-12-15T00:21:37Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":179,"ts":"2026-12-15T00:21:44Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":179,"ts":"2026-12-15T00:21:51Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"done","task_id":179,"ts":"2026-12-15T00:21:59Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":231,"ts":"2026-12-15T00:22:06Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":231,"ts":"2026-12-15T00:22:13Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":227,"ts":"2026-12-15T00:22:21Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":227,"ts":"2026-12-15T00:22:29Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":228,"ts":"2026-12-15T00:22:36Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":228,"ts":"2026-12-15T00:22:44Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":212,"ts":"2026-12-15T00:22:53Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":229,"ts":"2026-12-15T00:23:00Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":229,"ts":"2026-12-15T00:23:08Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":192,"ts":"2026-12-15T00:23:15Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":235,"ts":"2026-12-15T00:24:18Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":234,"ts":"2026-12-15T00:24:28Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":236,"ts":"2026-12-15T00:24:37Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":197,"ts":"2026-12-15T00:24:45Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":195,"ts":"2026-12-15T00:24:54Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":218,"ts":"2026-12-15T00:25:03Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":181,"ts":"2026-12-15T00:25:12Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":192,"ts":"2026-12-15T00:25:21Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":193,"ts":"2026-12-15T00:30:13Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":231,"ts":"2026-12-15T00:39:53Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":236,"ts":"2026-12-15T00:40:00Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":218,"ts":"2026-12-15T00:40:07Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":229,"ts":"2026-12-15T00:40:14Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":228,"ts":"2026-12-15T00:40:22Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":227,"ts":"2026-12-15T00:40:30Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":181,"ts":"2026-12-15T00:40:39Z"}
+{"action":"create","agent":"Torsten Raudssus","detail":"backlog","task_id":237,"ts":"2026-12-15T00:41:25Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":237,"ts":"2026-12-15T00:41:41Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":218,"ts":"2026-12-15T00:41:48Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":181,"ts":"2026-12-15T00:41:56Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":190,"ts":"2026-12-15T00:42:55Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":190,"ts":"2026-12-15T00:43:04Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":192,"ts":"2026-12-15T00:43:14Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":200,"ts":"2026-12-15T00:43:34Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":226,"ts":"2026-12-15T00:43:44Z"}
+{"action":"edit","agent":"Torsten Raudssus","detail":"backlog","task_id":226,"ts":"2026-12-15T00:43:54Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":193,"ts":"2026-12-15T00:44:24Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":222,"ts":"2026-12-15T00:44:43Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":223,"ts":"2026-12-15T00:44:51Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":224,"ts":"2026-12-15T00:44:58Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":223,"ts":"2026-12-15T00:45:25Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":222,"ts":"2026-12-15T00:50:09Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":224,"ts":"2026-12-15T00:50:16Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":223,"ts":"2026-12-15T00:50:23Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":210,"ts":"2026-12-15T00:51:39Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":210,"ts":"2026-12-15T00:51:46Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":210,"ts":"2026-12-15T00:51:54Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":211,"ts":"2026-12-15T00:52:02Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":211,"ts":"2026-12-15T00:52:09Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":211,"ts":"2026-12-15T00:52:17Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":212,"ts":"2026-12-15T00:52:24Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":212,"ts":"2026-12-15T00:52:32Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":212,"ts":"2026-12-15T00:52:39Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":213,"ts":"2026-12-15T00:52:47Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":213,"ts":"2026-12-15T00:52:54Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":229,"ts":"2026-12-15T00:53:00Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":228,"ts":"2026-12-15T00:53:08Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":214,"ts":"2026-12-15T00:53:13Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":227,"ts":"2026-12-15T00:53:17Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":214,"ts":"2026-12-15T00:53:31Z"}
+{"action":"move","agent":"raider-ticketabbau","detail":"in-progress","task_id":215,"ts":"2026-12-15T00:53:39Z"}
+{"action":"edit","agent":"raider-ticketabbau","detail":"in-progress","task_id":215,"ts":"2026-12-15T00:53:46Z"}
