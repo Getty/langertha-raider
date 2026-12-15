@@ -1,0 +1,23 @@
+---
+claimed_at: 2026-12-15T01:44:06Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:44:14Z
+created: 2026-12-12T21:13:37Z
+id: 235
+priority: high
+started: 2026-12-12T21:39:37Z
+status: done
+tags:
+- tests
+- live
+- errors
+title: Live-Providerfehler dürfen t/82 nicht diagnostisch grün lassen
+updated: 2026-12-15T01:44:14Z
+---
+
+Review-Befund aus k184: t/82_live_raider.t diagnostiziert Provider-Ausnahmen nur; ungültiger Key, EOL-Pin oder Ausfall kann den aktivierten Live-Test trotzdem grün enden lassen. Aktivierte Providerblöcke müssen einen fehlgeschlagenen Request als Testfehler zählen, ohne andere Providerblöcke zu verschlucken.
+
+2026-12-15 00:24 2026-12-15: done in the Ticketabbau worktree (uncommitted). Kept run_provider_block_f (throw or failed Future -> on_error -> fail(), later blocks run). t/83_live_provider_blocks.t moved to Test2::V0 (the Test2::Bundle::More draft could never pass); asserts one failing assertion per failed provider naming provider+error, sync die the same, and statically that t/82 uses test_provider for all six blocks without bare eval/diag. Red against HEAD:t/82, green now. t/82 skips without TEST_LANGERTHA_LIVE=1 (no provider call).
+
+2026-12-15 01:44 Committed 44f401a; on local main 64d5311. Full offline suite PASS.
