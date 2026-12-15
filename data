@@ -1,0 +1,34 @@
+---
+block_reason: 'Architecture: the four ''Left open'' items of ADR 0036 (where points
+  live, names, subagent subscribers, subscriber errors). Recommendation in the note.'
+blocked: true
+claimed_at: 2026-12-15T00:52:39Z
+claimed_by: raider-ticketabbau
+class: standard
+created: 2026-12-09T23:48:27Z
+id: 212
+priority: high
+started: 2026-12-15T00:52:24Z
+status: in-progress
+tags:
+- hooks
+- structure
+- needs-adr
+title: One Perl hook pipeline for every stage of the loop; Claude Code shell hooks
+  become an adapter on it
+updated: 2026-12-15T00:52:39Z
+---
+
+Decided in the grilling of 2026-12-09; needs an ADR before code. Today there are three attachment styles: the core plugin chain, two private single-coderef slots (`_tool_gate`, `_tool_hook`), and inline calls in Application, Subagent and TodoTools. No Perl point exists for system-prompt assembly, tool-set assembly, request parameters, permission decision, compaction, session create/open/replay/save, subagent spawn/stop, run start/end, prompt submit, stop, output rendering, and the cancel/pause/abort/failure endings. Wanted: every stage is a named point of one pipeline; each point is one of three kinds — observe, transform (prompt, tool set, request, result), decide (allow, deny, ask; a deny wins whoever says it, order = registration order). Point names and payloads are public, versioned API (ADR 0017). The shell hooks of ADR 0022 subscribe to the same points; Claude Code's event set is a subset. This pipeline is also the cut along which Application.pm (4997 lines) and Raider.pm (3425) are split, slice by slice: a stage that gets a point moves into its own module. Start with `_tool_gate`/`_tool_hook` and the run lifecycle in `run_prompt`. Related: k174 (missing shell events), k204, k205.
+
+ADR 0036 written (docs/adr/0036-one-perl-hook-pipeline-for-every-stage.md); in the working tree, not committed yet. Its section 'Left open' names four things the first slice decides: where the raider-only points live (raider base class vs core), the point names, subagent subscribers, errors in a subscriber.
+
+ADR 0036 committed in 88448b5; implementation slices still open.
+
+Input for the run-end point: k204's notes hold a table of what a plugin sees today per raid ending (final, question/pause, abort, cancelled, failed, max_iterations) — plugin_after_raid fires on final only; a cancelled turn leaves a tracing plugin's span open until the next plugin_before_llm_call. See also k228.
+
+2026-12-10 04:58 From k205: with --trace only the main run gets the Trace plugin (CLI wraps _raider_plugins, which a subagent never calls) — one concrete case of the open question whether a subagent runs its parent's subscribers.
+
+2026-12-15 00:22 From k228 (2026-12-15): a paused question/pause self-tool gets its plugin_after_tool_call only in respond_f (continuation cleared only there, Raider.pm:3706, otherwise overwritten). Whether an unanswered pause delivers a cancelled result through the after-hook or is left to the run-end (paused) point is for the first ADR 0036 slice.
+
+2026-12-15 00:52 Triage 2026-12-15 (recommendation, not a maintainer decision) for ADR 0036 'Left open': (1) raider's own plugin base class extending core's Langertha::Plugin (points are about raider's run/session/permissions; no core change); (2) reuse Claude Code's event names where a point corresponds (SessionStart, PreToolUse, PostToolUse, Stop, PreCompact …), raider names elsewhere; (3) a subagent runs its parent's subscribers (one builder since k205; --trace already shows the gap); (4) a dying subscriber: observe -> reported and skipped, transform -> skipped with report, decide -> deny (fail closed). Also from k228: an unanswered pause's after-hook goes to the run-end (paused) point.
