@@ -805,15 +805,11 @@ has max_iterations => (
 
 =attr max_retries
 
-=attr retry_base_delay
-
-=attr retry_max_delay
-
-How every raider of the application -- the main one and its subagents --
-retries a model request that failed with a retryable error
-(L<Langertha::Raider/RETRYING A FAILED MODEL REQUEST>): how often, the
-first backoff in seconds and the longest wait. Default to the raider's own
-(4, 1 and 60). Each retry is the event C<model.retry> of the run
+How often every raider of the application -- the main one and its
+subagents -- retries a model request that failed with a retryable error
+(L<Langertha::Raider/RETRYING A FAILED MODEL REQUEST>). Defaults to the
+raider's own, 4. The backoff is L</retry_base_delay> and
+L</retry_max_delay>. Each retry is the event C<model.retry> of the run
 (L</event>): C<attempt> (the one that failed), C<max_attempts>, C<wait>
 (seconds), C<kind> (the L<Langertha::Error/kind>) and, when the provider
 answered, C<status>.
@@ -825,6 +821,15 @@ MODEL>). That is the event C<context.compacted> of the run: C<reason>
 conversation), C<summarized> (C<1> when the history from before the run
 was summarised, else C<0>) and C<tokens> (about how many tokens went,
 estimated).
+
+=attr retry_base_delay
+
+The first backoff of a retry, in seconds. Defaults to the raider's own, 1.
+
+=attr retry_max_delay
+
+The longest wait between two retries, in seconds. Defaults to the raider's
+own, 60.
 
 =cut
 
@@ -2863,6 +2868,14 @@ sub _load_yml_options {
 }
 
 sub _engine_yml_options { $_[0]->engine_resolver->engine_yml_options }
+
+=attr loop
+
+The L<IO::Async::Loop> everything of the application runs on: the raid, the
+MCP servers, hooks, background tasks and monitors. Built on first use
+unless one is passed.
+
+=cut
 
 has loop => (
   is      => 'ro',

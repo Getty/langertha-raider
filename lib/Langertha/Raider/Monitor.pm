@@ -65,18 +65,23 @@ has tasks       => ( is => 'ro', isa => 'Langertha::Raider::Tasks', required => 
 
 =attr id
 
+Required. The registry ID, such as C<monitor_1>.
+
 =attr command
+
+Required. The command, run with C<bash -c>.
 
 =attr description
 
-Required: the registry ID (C<monitor_1>), the command (run with
-C<bash -c>) and the description the notifications show.
+Required. The description the notifications show.
 
 =attr loop
 
+Required. The application's L<IO::Async::Loop>.
+
 =attr tasks
 
-Required: the application's loop and registry.
+Required. The application's L<Langertha::Raider::Tasks> registry.
 
 =cut
 
@@ -127,10 +132,12 @@ Seconds the lines that follow the first of a batch are collected: 0.2.
 
 =attr burst_limit
 
+More than this many notifications (20) within L</burst_window> seconds stop
+the monitor.
+
 =attr burst_window
 
-More than C<burst_limit> notifications (20) within C<burst_window> seconds
-(10) stop the monitor.
+Seconds the L</burst_limit> is counted over: 10.
 
 =attr event_limit
 
@@ -138,10 +145,11 @@ More than this many event notifications (500) in all stop the monitor.
 
 =attr line_limit
 
+Characters a line is cut at, with a note: 2000.
+
 =attr batch_limit
 
-A line is cut at C<line_limit> characters (2000), a batch at C<batch_limit>
-(8000), each with a note.
+Characters a batch is cut at, with a note: 8000.
 
 =attr kill_grace
 
