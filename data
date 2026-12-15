@@ -1,0 +1,26 @@
+---
+claimed_at: 2026-12-15T01:45:38Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:45:45Z
+created: 2026-10-26T01:22:42Z
+id: 181
+priority: low
+started: 2026-12-14T23:59:53Z
+status: done
+tags:
+- provider-discovery
+- bug
+title: Provider-Ziel [::1 ohne schliessende Klammer wird als Host akzeptiert
+updated: 2026-12-15T01:45:45Z
+---
+
+Gefunden in k178: [::1 (Klammer fehlt) passiert die Port-Regel (endet auf :1); URI liest Host [: Port 1; Fetch scheitert erst bei der Aufloesung. Bestand vor k178. Erwartung: target_url lehnt unbalancierte Klammern als no host ab.
+
+2026-12-15 00:25 2026-12-15: red tests in t/67_provider_fetch.t: '[::1', '[::1:8080', 'https://[::1' refused with qr/no host/ (today target_url returns https://[::1/.well-known/langertha.json); '[::1]:9443' stays accepted. Also accepted today: 'a[b.example' (same class) — red test follows. Fix next: raider-worker.
+
+2026-12-15 00:40 2026-12-15: 'a[b.example' added to the refused list in t/67 (red).
+
+2026-12-15 00:41 2026-12-15 fix (uncommitted): target_url refuses an authority with a bracket unless it is a whole IPv6 literal (\[[^\[\]]+\](:\d*)?) with the existing 'names no host' croak; [::1]:9443, [::1], [2001:db8::1] accepted. t/67 red -> green; t/68, t/73, t/74 PASS.
+
+2026-12-15 01:45 Committed 6084647; on local main 64d5311.
