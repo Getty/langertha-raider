@@ -9,6 +9,7 @@ use Encode qw( decode_utf8 );
 use File::Temp qw( tempdir );
 use JSON::MaybeXS ();
 use Path::Tiny;
+use POSIX ();
 use lib 't/lib';
 use Test::Raider::Env qw( clear_engine_env isolate_home );
 use Test::Raider::Util qw( buffer );
