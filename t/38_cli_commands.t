@@ -15,6 +15,7 @@ use YAML::PP ();
 use Langertha::Raider::CLI;
 use Langertha::Raider::CLI::Commands;
 use Langertha::Raider::CLI::Output;
+use Langertha::Raider::Context::Layout;
 use Langertha::Raider::Skill;
 
 delete @ENV{qw( ANTHROPIC_API_KEY OPENAI_API_KEY DEEPSEEK_API_KEY
@@ -151,6 +152,32 @@ OUT
   my ( $dcmds, $dread ) = commands(app(_engine => My::FakeEngine->new(die => 1)));
   $dcmds->dispatch('/model');
   like($dread->(), qr/^error: list_models failed: no network$/m, 'list failure reported');
+};
+
+subtest '/model in a project with only the Claude layout does not turn it into a raider project (k227)' => sub {
+  my $root = Path::Tiny->tempdir;
+  $root->child('CLAUDE.md')->spew_utf8("Project.\n");
+  my $app = app( root => "$root" );
+  my $layout = sub { Langertha::Raider::Context::Layout->new( root => "$root" )->mode };
+  is( $layout->(), 'claude', 'a project with only CLAUDE.md reads the Claude layout' );
+  my ( $cmds, $read ) = commands($app);
+  $cmds->dispatch('/model some-model');
+  my $said = $read->();
+  ok( !-e $root->child('.raider.yml'), 'no .raider.yml written' );
+  ok( !-e $root->child('.raider'), 'no .raider/ created' );
+  is( $layout->(), 'claude', 'the layout mode is still claude' );
+  like( $said, qr/not saved/i, 'the reply says the model was not saved' );
+  like( $said, qr/--model|-m\b/, 'and how to set it instead' );
+  unlike( $said, qr/^model saved/m, 'and does not claim it saved' );
+
+  # A raider project (it has .raider.yml) still saves.
+  my $raider_root = Path::Tiny->tempdir;
+  $raider_root->child('.raider.yml')->spew_utf8("default:\n  engine: openai\n");
+  my $rapp = app( root => "$raider_root" );
+  my ( $rcmds, $rread ) = commands($rapp);
+  $rcmds->dispatch('/model some-model');
+  is( $rread->(), "model saved: some-model (takes effect on next start)\n", 'a raider project saves as before' );
+  is( YAML::PP->new->load_file( "$raider_root/.raider.yml" )->{default}{model}, 'some-model', 'into its .raider.yml' );
 };
 
 subtest '/packs and /pack' => sub {

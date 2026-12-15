@@ -64,7 +64,9 @@ When both exist, only F<.raider/config.yml> is read: F<raider> warns on
 standard error that it ignores F<.raider.yml>, and C<config explain> names
 the file in use and the ignored one. What F<raider> saves (C</model>,
 C<--claude>, C<--openai>, C<--skills>) goes to the file in use, and to
-F<.raider.yml> when there is none.
+F<.raider.yml> when there is none -- except in a project with only Claude
+Code files, where such a file would make it a raider project: there
+nothing is saved, and C</model> says so (C<-m> sets the model per run).
 
 Under the project file lies the home file F<~/.raider/config.yml>, with
 the same keys: built-in defaults, then the home file, then the project

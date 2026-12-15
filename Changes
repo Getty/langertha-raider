@@ -47,6 +47,10 @@ Revision history for Langertha-Raider
       like one killed by SIGINT. An `exit 130` without Ctrl-C stays an exit
       status.
 
+    - /model NAME no longer writes a raider config file in a project with
+      only Claude Code files (which turned it into a raider project); it
+      says the model was not saved and how to set it instead.
+
     - raider --provider refuses a target whose brackets do not enclose a
       whole IPv6 literal ([::1, a[b.example) as naming no host.
 

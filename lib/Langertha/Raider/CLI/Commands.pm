@@ -268,7 +268,7 @@ sub cmd_help {
     '  /permissions mode M   switch the mode: default, acceptEdits, auto, plan, bypassPermissions',
     '  /mcp                  show the configured MCP servers, their status and tools',
     '  /mcp reconnect [NAME] restart one MCP server (or all)',
-    '  /model [NAME]         set+save model to the config file',
+    '  /model [NAME]         set+save model to the config file (not in a Claude-only project)',
     '  /model list [FILTER]  list available models (optionally filtered)',
     '  /effort [LEVEL]       show the reasoning effort, or set it from the next prompt on:',
     '                        none, minimal, low, medium, high, xhigh, max, auto (the model default)',
@@ -509,6 +509,16 @@ sub cmd_model {
     $out->emit($out->c(meta => '    … '.$cap.' of '.$total.' shown — /model list [filter] for all'), "\n")
       if $cap < $total;
     return;
+  }
+  # A project with only the Claude layout reads it without a raider file; a
+  # file written here would make it a raider project from the next start
+  # (ADR 0019), which the --claude path of Langertha::Raider::CLI::Main avoids
+  # the same way. Not saving here is a choice mirroring that guard (k227),
+  # not a maintainer decision.
+  if ($app->context->layout_class->new(root => $app->config->root)->mode eq 'claude') {
+    return $out->say_meta('model not saved: this project has only the Claude Code layout,'
+      .' and a raider config file would make it a raider project. Pass --model '.$arg
+      .' (-m), or set default: { model: '.$arg.' } in ~/.raider/config.yml.');
   }
   unless (eval { $app->config->set_model($arg); 1 }) {
     my $err = $@; chomp $err;
