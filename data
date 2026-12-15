@@ -1,0 +1,25 @@
+---
+claimed_at: 2026-12-15T01:47:24Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:47:32Z
+created: 2026-12-10T06:08:48Z
+id: 231
+priority: medium
+started: 2026-12-15T00:22:06Z
+status: done
+tags:
+- tests
+- engine
+title: 't/218 subtest 4 is flaky: tool.result events of a concurrent read group can
+  arrive in completion order'
+updated: 2026-12-15T01:47:32Z
+---
+
+Seen 2026-12-10 on unmodified main (7a0962f) under host load ~37: 2 of 12 runs of t/218_concurrent_reads.t fail in subtest 4 ("a tool that is not read-only splits the group") at line 146 with result c2 before result c1. The model gets the results in call order (other subtests pin that); what swaps is the order in which the two results of one concurrent group are observed by the test. Decide which it is: (a) the test asserts an order of events that is not promised for a group — fix the test to compare per group as a set; or (b) the tool.result events are meant to be in call order — then the loop emits them in completion order under load, a real ordering bug from k207 (54e7333). Until then a full-suite run on a busy host can go red here.
+
+2026-12-15 00:22 Analysis 2026-12-15: ADR 0027 §9 decides it — call order is promised for the results that go to the model (_dispatch_group_f, Raider.pm ~3280), not for tool.result events, which Plugin::Events emits from plugin_after_tool_call in completion order; subtest 2 (t/218:109) pins completion order on purpose. So (a): subtest 4 (t/218:146) compares the group's two results as a set, exact order outside the group. No loop change. Goes to raider-test-writer.
+
+2026-12-15 00:39 2026-12-15: t/218 subtest 4 compares the group's two results as a set (comment cites ADR 0027 §9), exact order outside the group; new forced variant where c1 is the slow read (result c2 then c1, write after the group, model still reads in call order). Three sequential runs PASS. Uncommitted, waits for review.
+
+2026-12-15 01:47 Committed 8d8f952; on local main 64d5311.
