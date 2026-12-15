@@ -371,32 +371,27 @@ sub langertha_config_class { 'Langertha::Config' }
 
     my $moved = $resolver->url_moved_by_langertha(\%engine_args);
 
-True when the engine is built without a C<url> in C<%engine_args> and
-Langertha sets one itself: from C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_URL>, or
-from C<engine.base_url> in the engine's configuration file (the hand-written
-or generated one, C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_CONFIG>, or the
-C<config_file> in C<%engine_args>) -- the same order the engine's
-constructor follows. A configuration file Langertha refuses counts as moved:
-the engine croaks on it anyway, and no key goes out before that. A url set
-there that equals the engine's built-in one counts as moved too (Langertha
-has no public reader for that on the class).
+True when Langertha would move the url of L</engine_class> built with
+C<%engine_args>: the engine class's C<url_is_moved>
+(L<Langertha::Role::Configured/url_is_moved>), which loads the class first.
+That is a url Langertha takes from C<LANGERTHA_ENGINE_E<lt>NAMEE<gt>_URL>
+or from C<engine.base_url> of the engine's configuration file (the
+C<config_file> in C<%engine_args> names it) and that is not the engine's
+built-in url after canonicalization; a C<url> in C<%engine_args> is the
+caller's and never moved. A configuration file Langertha refuses (it
+croaks) counts as moved: the engine croaks on it anyway, and no key goes
+out before that.
 
 =cut
 
 sub url_moved_by_langertha {
   my ( $self, $args ) = @_;
-  return 0 if $args && exists $args->{url};
-  my $config = $self->langertha_config_class;
-  my $class  = $self->engine_class;
-  my $url    = $ENV{ $config->env_var( $class, 'URL' ) };
-  return 1 if defined $url && length $url;
-  my $base_url;
-  eval {
-    $base_url = $config->instance->engine_config( $class,
-      config_file => $args ? $args->{config_file} : undef )->engine_settings->{base_url};
-    1;
-  } or return 1;
-  return defined $base_url ? 1 : 0;
+  my $class = $self->engine_class;
+  my $moved = eval {
+    Module::Runtime::require_module($class);
+    $class->url_is_moved( $args // {} );
+  };
+  return defined $moved ? $moved : 1;
 }
 
 =method project_chose_url

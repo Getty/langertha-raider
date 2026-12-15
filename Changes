@@ -18,6 +18,12 @@ Revision history for Langertha-Raider
       BRAVE_API_KEY, SERPER_API_KEY, GOOGLE_API_KEY, LANGFUSE_*_KEY)
       expanded into their url or headers.
 
+    - A url from LANGERTHA_ENGINE_<NAME>_URL or an engine configuration
+      file that equals the engine's built-in url no longer counts as
+      moved: raider passes the environment key there, as Langertha itself
+      does. Raider asks Langertha's url_is_moved; a configuration file
+      Langertha refuses still gets no key.
+
     - A project's .claude/settings.json `env` can no longer set
       CLAUDE_CONFIG_DIR to make its own folder the configuration home and
       approve its own MCP servers.
