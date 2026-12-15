@@ -1,0 +1,35 @@
+---
+claimed_at: 2026-12-15T06:25:36Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T06:25:36Z
+created: 2026-12-01T04:16:08Z
+id: 192
+priority: medium
+started: 2026-12-14T23:59:39Z
+status: done
+tags:
+- cpanfile
+- bug
+title: 'Skilletor on CPAN is a retired stub (0.009000): SkillResolver::Skilletor and
+  t/168 break on a fresh install'
+updated: 2026-12-15T06:25:36Z
+---
+
+Found in the Fable review of the cleanup branch. cpanfile requires Skilletor 0.001 and SkillResolver/Skilletor.pm:104 calls skilletor_class->new. The published Skilletor 0.009000 (2026-11-25) calls itself retired in its POD and ships empty stubs. Against a stub t/168_skill_resolver_skilletor.t fails 9 of 10, so a fresh install fails in the test phase; with --notest the skilletor resolver resolves nothing, because the eval in _lookup only returns the error as a reason. Locally only the 0.008000 build directory has the real API. Decide: replace the dependency, pin differently, or change the design. Also: t/53_repl_shell_commands.t:188 calls POSIX::_exit without use POSIX (same class of accident as the JSON::PP use in t/196, fixed there).
+
+2026-12-04 20:36 The install break itself is fixed by k198 (1ddbc3d): Skilletor is a recommends now, and the resolver reports a missing library as the reason. What stays open here is the design question: should Raider resolve skills through the skilletor command instead of the retired library? Also still open: t/53 POSIX::_exit without use POSIX.
+
+2026-12-15 00:23 Analysis 2026-12-15 (raider-worker, read-only): ADR 0020 §6 names the Perl library (Skilletor->resolve_item, 'hard dependency'); k198 made it a recommends and the resolver reports a missing library (SkillResolver/Skilletor.pm:139-147). The skilletor CLI (Bun) cannot resolve without installing: status --json gives {scope, declared:[{key,source,installed}]}, available --json name/source/installed, no paths; installed skills already reach raider through the Claude-layout catalogue (.claude/skills). Options: (1) command-based: run 'skilletor status --json --scope all --project-dir ROOT' once lazily; installed skills resolve through the catalogue, declared-but-uninstalled gives 'declared but not installed -- run: skilletor sync', missing command gives 'skilletor command not found'; drop the library (also drops git/tarball fetching from the binary; starting an external program needs a raider-binary-worker check). (2) ask skilletor upstream for 'resolve NAME --json' (dir+file) keeping read-without-install. (3) keep the library (dead end). (4) read skilletor's cache directly (private format). Recommendation: (1), recorded as an ADR 0020 addendum. The small t/53 POSIX::_exit part is fixed in the Ticketabbau worktree.
+
+2026-12-15 00:25 2026-12-15: t/53_repl_shell_commands.t now has use POSIX (); passes (POSIX loaded transitively before — accident, not a live failure).
+
+2026-12-15 01:33 Maintainer decision 2026-12-15 (Getty, via the hub coordinator): NOT through the skilletor command. Take the code from skilletor's Perl library before the stub (last real CPAN/BackPAN release, ~/dev/skilletor or its git history) and integrate the part raider needs (finding/resolving skills) directly as raider's own modules, without the name skilletor (no SkillResolver::Skilletor, no dependency on Skilletor). Only what raider really needs, with tests; t/168 rebuilt accordingly. Unblocked.
+
+2026-12-15 02:00 Port done (raider-worker): new internal Langertha::Raider::SkillResolver::Sources (+ ::Sources::Config, ::Sources::Tree), from Skilletor 0.008000 (tag in skilletor repo). No Skilletor dependency, no 'skilletor' config key. Worker's choice, not decided by the maintainer: raider no longer fetches — git/url sources are read from the cache the skilletor command fills ('run: skilletor sync' when missing), because the cache and its sync lock belong to the Bun command now. That reverses ADR 0020 §6 'Fetch once'; recorded as an ADR addendum. Open beside it: the resolver looks only in $HOME/.claude, while skilletor and raider's claude_home honour CLAUDE_CONFIG_DIR — see the follow-up card. Next: rebuild t/168, binary scripts drop Skilletor, commit.
+
+2026-12-15 02:06 Binary (raider-binary-worker): build-binary.sh, verify-binary.sh and release-binaries.yml no longer carry Skilletor. verify step 7 now reads a pre-filled skilletor cache (git source at an unreachable .invalid address, hash = first 16 hex of sha256(address)), no git needed. Static checks only (bash -n, perl -c); the real pp build + verify-binary is a heavy run and needs the hub's GO — not run. t/168 rebuilt as t/168_skill_resolver_sources.t (14 subtests green), scenario 56 runs without skip.
+
+2026-12-15 05:20 Binary check (raider-binary-worker), the real pp build with the hub's GO: NOT verified. build-binary.sh (RAIDER_BIN_EXTRA_INC=core checkout lib) exited 2 after 4s, before packing, with 'pp: Cannot find module Syntax/Operator/Equ.pm (specified with -M)'. This is unrelated to k192: the unconditional -M Syntax::Operator::Equ comes from k185 (2e877ef), and this host's perl no longer has the module installed. The installed JSON::Schema::Modern 0.648 does not load it; the engine classes here load only XS::Parse::Keyword/Sublike. verify-binary.sh was not run (no binary). To unblock: install Syntax::Operator::Equ on the host, or move it into the build script's 'optional' -M-if-installed loop (a binary-lane decision for the dispatcher, not done). The k192 script edits are still only statically checked.
+
+2026-12-15 06:18 Binary verified (2026-12-15, hub GO): build-binary.sh with core checkout 0.507 -> 20M binary; verify-binary.sh: verify: OK, incl. 'claude: config explain (… agent with a skilletor skill)' and 'agent tool with skilletor briefing' from the pre-filled cache. Note: verify needs a short TMPDIR (hall socket path <= 108 bytes); with TMPDIR=<worktree>/.tmp the hall start fails with 'no control socket'.
