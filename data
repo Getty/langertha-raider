@@ -1,0 +1,15 @@
+---
+class: standard
+created: 2026-12-15T10:14:37Z
+id: 250
+priority: low
+status: backlog
+tags:
+- docker
+- build
+title: 'Dockerfile: pin cpm to a tag and replace its deprecated --with-recommends/--without-test
+  (from langertha k390)'
+updated: 2026-12-15T10:14:37Z
+---
+
+Dockerfile fetches cpm from https://raw.githubusercontent.com/skaji/cpm/main/cpm (unpinned; a change on cpm main can break the image without a change here). cpm 1.1.6 reports --with-recommends and --without-test as deprecated ("use --top-level-phase and/or --top-level-relationship instead"). Same block as core langertha k390, fixed there in the same way. Done: fetch from a release tag (e.g. .../skaji/cpm/v1.1.6/cpm), use --top-level-relationship requires,recommends --top-level-phase configure,build,runtime (or what the raider install needs), image still builds (release-chain check, no docker run from agents).
