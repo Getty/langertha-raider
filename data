@@ -1,0 +1,16 @@
+---
+class: standard
+created: 2026-12-15T10:20:33Z
+id: 251
+priority: low
+status: backlog
+tags:
+- langfuse
+- usage
+- core-sync
+title: 'Raider Langfuse iteration usage: leave unreported token counts out (follow
+  core k412)'
+updated: 2026-12-15T10:20:33Z
+---
+
+Core langertha k412 (branch, lands after the 0.600 release) makes Plugin::Langfuse / Role::Langfuse send only the token counts the provider reported (Usage has_input_tokens / has_output_tokens / has_total_tokens): an unreported count is left out instead of 0, a reported 0 is kept, a usage that reports none is left out, and cost is computed only from reported counts. Raider.pm ~3126-3130 builds its Langfuse iteration usage from input_tokens / output_tokens / total_tokens without a has_* gate, so an unreported count still goes out as 0. Done: same rule as core, test with a usage that reports only input.
