@@ -1,0 +1,30 @@
+---
+claimed_at: 2026-12-15T01:44:52Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T01:45:00Z
+created: 2026-12-10T01:50:21Z
+id: 218
+priority: medium
+started: 2026-12-14T23:59:46Z
+status: done
+tags:
+- security
+- config
+- '0.600'
+title: 'LANGERTHA_ENGINE_<NAME>_URL: a key read from the environment here and passed
+  to the constructor bypasses core''s url rule'
+updated: 2026-12-15T01:45:00Z
+---
+
+From the core k446 review (2026-12-10, core 0.600, not yet released). Core gains LANGERTHA_ENGINE_<NAME>_URL (and a per-engine config file) that can move an engine to another host; core then refuses to send the legacy key (LANGERTHA_<NAME>_API_KEY) there and only uses LANGERTHA_ENGINE_<NAME>_API_KEY or a constructor key. EngineResolver.pm around line 311 reads OPENAI_API_KEY (and similar) from the environment itself and passes it to the constructor - a constructor key is the caller s choice, so core sends it to whatever url the environment variable set. Decide: skip the own environment key when the engine url came from LANGERTHA_ENGINE_<NAME>_URL / a config, or leave the key lookup to core.
+
+2026-12-15 00:00 Taken over by the Ticketabbau session 2026-12-15. Target (main agent's choice, following the hub coordinator's brief for the family key-leak class as in knarr k96 — 'leave the key lookup to core when the URL is moved'; not a maintainer decision): when the engine url is moved by LANGERTHA_ENGINE_<NAME>_URL or a core engine config file and raider has no explicit key (option/.raider.yml), raider passes no key of its own from the environment; core decides. An explicit api_key stays the caller's choice. Red test: raider-test-writer; fix: raider-worker.
+
+2026-12-15 00:25 2026-12-15: red test t/59_engine_resolver_moved_url.t: url not moved -> env key passes (green); LANGERTHA_ENGINE_OPENAI_URL set, no explicit key -> no api_key (RED); core engine config file with engine.base_url (temp XDG_CONFIG_HOME, 0600/0700) -> no api_key (RED); explicit -o api_key= / .raider.yml key with moved url still passes (green). Fix next: raider-worker.
+
+2026-12-15 00:40 2026-12-15: Test::Raider::Env::clear_engine_env also clears LANGERTHA_ENGINE_* now (a developer's moved url/key no longer leaks into tests); 11 clear_engine_env users run with LANGERTHA_ENGINE_OPENAI_URL set in the parent: 85 tests PASS (the rest goes through the full-suite run). Fix in progress (raider-worker).
+
+2026-12-15 00:41 2026-12-15 fix (uncommitted): EngineResolver leaves api_key out of engine_args when the key came only from raider's env lookup and core moves the url (no url in engine args, and LANGERTHA_ENGINE_<NAME>_URL non-empty or the engine config file sets engine.base_url — same order as core's Role::Configured BUILDARGS; checked through Langertha::Config->instance->engine_config(...)->engine_settings; a config file core refuses counts as moved = fail closed). -k / constructor / -o api_key= / .raider.yml key still passed; unmoved url unchanged; provider mode unchanged. t/59_engine_resolver_moved_url.t red -> green; t/59_*, t/28_config*, provider tests and a 35-file sweep PASS. Only place in lib/ handing an env key to an engine constructor. Core need filed: langertha k483 (public 'url moved' reader / class-safe builtin_url; today an env/file url equal to the built-in one also counts as moved). Related gap filed as k237 (url: in a project .raider.yml still receives the env key) — blocked for decision.
+
+2026-12-15 01:44 Committed 74bd9eb; on local main 64d5311. Full offline suite PASS. Follow-ups: langertha k483 (public url-moved reader), k237 (project url).
