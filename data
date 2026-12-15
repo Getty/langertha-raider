@@ -1,0 +1,22 @@
+---
+claimed_at: 2026-12-15T09:20:09Z
+claimed_by: raider-ticketabbau
+class: standard
+completed: 2026-12-15T09:20:17Z
+created: 2026-12-15T05:21:37Z
+id: 245
+priority: medium
+started: 2026-12-15T08:11:06Z
+status: done
+tags:
+- tests
+title: Tests that walk ancestor directories read the real home when TMPDIR lies below
+  it
+updated: 2026-12-15T09:20:17Z
+---
+
+Found 2026-12-15 (k242). With TMPDIR inside the home (e.g. <worktree>/.tmp), test projects sit below the home directory, and code that walks from the project dir up to / (MCP::Config->mcp_json_files per ADR 0029 Addendum 1, probably also the CLAUDE.md / .claude walk) reaches the person's real ~/.mcp.json and CLAUDE.md. Same failures at HEAD 64d5311, so pre-existing: t/250_mcp_config_sources, t/252_mcp_config_approvals, t/280_mcp_json_parents (the .mcp.json walk, real 'hub' entries show up), t/126_context_facade, t/131_reload_context (walk not verified). A test must never read the real home. Fix idea: a test helper that stops the ancestor walk at the tmpdir (a stop dir / root attr), or a tmpdir outside any home. t/252_mcp_config_project_config_dir.t already uses a subclass that keeps only the project's own .mcp.json.
+
+2026-12-15 08:17 Test::Raider::Util tmp_root() (Option A): tmpdir() and isolate_home() now create their dirs outside the real home. The five named tests pass with TMPDIR inside the home. A sweep over t/12* t/25* t/28* with TMPDIR inside the home found two more: t/28_instructions_native_file.t and t/256_mcp_scenarios.t (direct File::Temp tempdir). Extended within k245, together with a decision on the ~40 direct tempdir calls.
+
+2026-12-15 09:20 Done in c6fbc3a (local main fast-forwarded). Central measure: loading Test::Raider::Util sets TMPDIR to tmp_root(), and the six fakes load it. 184 walk- and tempdir-related files pass with TMPDIR inside the home. Full offline suite with TMPDIR under /tmp: Files=260 Tests=2272 PASS. dzil build clean.
